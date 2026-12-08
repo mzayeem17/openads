@@ -37,10 +37,7 @@ TOOLS: list[dict] = [
         "sample_status": "warn",
         "sample": "GAM revenue on Mon 2026-12-07 was 20,458.30 USD, 6.4% below the usual Monday (21,861.48 USD). The drop is in Google Ad Exchange → mobile → acme-news: -59.3% (-1,788 USD, 100% of the drop), starting 11:00 America/New_York. Fill rate drove it. Most likely cause: AdX Backfill — Display (li-9001), a targeting change made 20 min before the drop started.",
         "quickstart": [
-            "git clone https://github.com/mzayeem17/openads-gam.git",
-            "cd openads-gam",
-            "uv sync",
-            "uv run openads-gam call diagnose_revenue_drop '{}'",
+            "uvx openads-gam call diagnose_revenue_drop '{}'",
         ],
         "serve": "openads-gam",
         "notes": [
@@ -48,7 +45,7 @@ TOOLS: list[dict] = [
             "Read-only by default. Creating orders and line items, bulk updates and pausing are guarded writes: off until you enable them, shown as a preview first, and applied only with a confirm token.",
             "On a live network, new orders and line items are created as drafts. Nothing starts delivering until you approve it in GAM.",
         ],
-        "pypi": False,
+        "pypi": True,
     },
     {
         "slug": "openads-springserve",
@@ -78,10 +75,7 @@ TOOLS: list[dict] = [
         "sample_status": "warn",
         "sample": "2 of 6 demand tags need attention. Worst: Fabrikam CTV – PMP, error rate 21.1% vs median 4.5%.",
         "quickstart": [
-            "git clone https://github.com/mzayeem17/openads-springserve.git",
-            "cd openads-springserve",
-            "uv sync",
-            "uv run openads-springserve call ss_demand_scorecard '{\"level\": \"demand_tag\"}'",
+            'uvx openads-springserve call ss_demand_scorecard \'{"level": "demand_tag"}\'',
         ],
         "serve": "openads-springserve",
         "notes": [
@@ -89,7 +83,7 @@ TOOLS: list[dict] = [
             "The live connector is in beta. It is read-only and follows SpringServe's API limits (240 requests a minute, 10 a minute for reports).",
             "Reordering a waterfall and pausing a tag are guarded writes: off by default, previewed, and applied only with a confirm token.",
         ],
-        "pypi": False,
+        "pypi": True,
     },
     {
         "slug": "openads-buyside",
@@ -118,10 +112,7 @@ TOOLS: list[dict] = [
         "sample_status": "fail",
         "sample": "2 unauthorised paths carrying 662.00 USD (5.3% of the report): the sites' ads.txt files do not list these sellers. 13 paths across 5 sites; 59% direct, 20% reseller, 15% not verifiable. 1 path has more than 3 hops.",
         "quickstart": [
-            "git clone https://github.com/mzayeem17/openads-buyside.git",
-            "cd openads-buyside",
-            "uv sync",
-            "uv run openads-buyside call supply_path_audit '{\"report\": \"demo\"}'",
+            'uvx openads-buyside call supply_path_audit \'{"report": "demo"}\'',
         ],
         "serve": "openads-buyside",
         "notes": [
@@ -129,7 +120,7 @@ TOOLS: list[dict] = [
             "No login or API key: every tool works from a CSV, TSV or JSON export.",
             "It fetches only public ads.txt and sellers.json files, and only when a check needs them.",
         ],
-        "pypi": False,
+        "pypi": True,
     },
     {
         "slug": "vast-inspector",
@@ -228,14 +219,11 @@ TOOLS: list[dict] = [
         "sample_status": "fail",
         "sample": "Broken at node 3 (openlane-exchange.example, sid hv-42): Node 3 is the final seller, but northwind-sports.example's ads.txt does not list openlane-exchange.example, hv-42. Buyers will treat this request as unauthorised.",
         "quickstart": [
-            "git clone https://github.com/mzayeem17/schain-validator.git",
-            "cd schain-validator",
-            "uv sync",
-            "uv run schain-validator chain demo:unauthorized",
+            'uvx schain-validator chain demo:unauthorized',
         ],
         "serve": "schain-validator",
         "notes": ["Demo mode needs no credentials and no network."],
-        "pypi": False,
+        "pypi": True,
     },
     {
         "slug": "ad-debugger-extension",

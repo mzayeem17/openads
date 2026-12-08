@@ -382,10 +382,9 @@ def install() -> str:
 </section>
 
 <section class="section"><h2>2. Run a demo</h2>
-<p>Three of the single-purpose tools are on PyPI and run with one line:</p>
-{code(["uvx vast-inspector inspect demo:ctv-chain --device roku", "uvx adstxt-manager check demo:acme-news.example --lines", "uvx creative-safety-scanner scan demo:malicious"])}
-<p>The others are cloned from GitHub. For example, OpenAds GAM:</p>
-{code(BY_SLUG["openads-gam"]["quickstart"])}
+<p>Eight of the tools are on PyPI and run with one line, with nothing to clone:</p>
+{code([BY_SLUG[s]["quickstart"][0] for s in ("openads-gam", "openads-springserve", "openads-buyside", "vast-inspector", "adstxt-manager", "schain-validator", "creative-safety-scanner")])}
+<p>The in-app debugger and the Chrome extension are cloned from GitHub; their pages have the steps.</p>
 <div class="table-scroll"><table class="finder">
 <thead><tr><th scope="col">Tool</th><th scope="col">How to get it</th><th scope="col">Works in Claude</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
@@ -393,9 +392,9 @@ def install() -> str:
 
 <section class="section"><h2>3. Add it to Claude</h2>
 <p>Every tool marked above is an MCP server, so Claude can call it for you. In Claude Code, run one line per tool:</p>
-{code(["claude mcp add vast-inspector -- uvx vast-inspector serve", "claude mcp add openads-gam -- uv run --directory /absolute/path/to/openads-gam openads-gam serve"])}
+{code(["claude mcp add vast-inspector -- uvx vast-inspector serve", "claude mcp add openads-gam -- uvx openads-gam serve"])}
 <p>In Claude Desktop, open Settings, Developer, Edit Config, add the server and restart:</p>
-{code(["{", '  "mcpServers": {', '    "openads-gam": {', '      "command": "uv",', '      "args": ["run", "--directory", "/absolute/path/to/openads-gam", "openads-gam", "serve"]', "    }", "  }", "}"])}
+{code(["{", '  "mcpServers": {', '    "openads-gam": { "command": "uvx", "args": ["openads-gam", "serve"] }', "  }", "}"])}
 <p>Then ask: “Why did revenue drop yesterday?”</p>
 <p>The platform products can show a smaller set of tools for a role. Add <code>--profile adops</code>, <code>--profile yield</code> or <code>--profile troubleshoot</code> after <code>serve</code>.</p>
 </section>
