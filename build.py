@@ -260,7 +260,11 @@ def tool_page(t: dict) -> str:
     claude = ""
     if t["serve"]:
         s = t["serve"]
-        if t["pypi"]:
+        if t["pypi"] and t.get("extra"):
+            pkg = f'{s}[{t["extra"]}]'
+            cc = [f"claude mcp add {s} -- uvx --from '{pkg}' {s} serve"]
+            desk = ["{", '  "mcpServers": {', f'    "{s}": {{ "command": "uvx", "args": ["--from", "{pkg}", "{s}", "serve"] }}', "  }", "}"]
+        elif t["pypi"]:
             cc = [f"claude mcp add {s} -- uvx {s} serve"]
             desk = ["{", '  "mcpServers": {', f'    "{s}": {{ "command": "uvx", "args": ["{s}", "serve"] }}', "  }", "}"]
         else:

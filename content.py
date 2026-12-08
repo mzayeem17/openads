@@ -337,6 +337,8 @@ TOOLS: list[dict] = [
             "Demo mode needs no credentials, no network and no browser.",
             "Scanning a real creative runs it in headless Chromium inside a sandbox on your own machine.",
         ],
+        "extra": "render",
+        "after_quickstart": "The demo needs no browser. To scan your own creatives, install the browser driver once: uv tool install 'creative-safety-scanner[render]', then uvx --from 'creative-safety-scanner[render]' playwright install chromium.",
         "pypi": True,
     },
     {
