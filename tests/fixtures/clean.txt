@@ -1,0 +1,3 @@
+OWNERDOMAIN=contoso-streaming.example
+ssp-one.example, 1234, DIRECT, f08c47fec0942fa0
+ssp-two.example, 99, RESELLER # resold via partner

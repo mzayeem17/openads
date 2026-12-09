@@ -1,0 +1,15 @@
+[
+  {"file": "example.txt"},
+  {"file": "clean.txt"},
+  {"file": "placeholder.txt"},
+  {"file": "placeholder.txt", "kind": "app-ads.txt"},
+  {"file": "empty.txt"},
+  {"file": "variables-only.txt"},
+  {"file": "malformed.txt"},
+  {"file": "variables.txt"},
+  {"file": "variables.txt", "host": "acme.co.uk"},
+  {"file": "variables.txt", "host": "www.acme.co.uk"},
+  {"file": "variables.txt", "kind": "app-ads.txt"},
+  {"file": "crlf.txt"},
+  {"file": "latin1.txt"}
+]

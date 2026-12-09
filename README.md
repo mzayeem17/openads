@@ -28,6 +28,16 @@ python3 build.py        # writes the site to _site/
 node serve.mjs          # preview at http://localhost:4180
 ```
 
+## The ads.txt checker
+
+`ads-txt-checker.html` checks a pasted ads.txt or app-ads.txt in the browser. The rules are a port of [adstxt-manager](https://github.com/mzayeem17/adstxt-manager)'s `parse.py` and `validate.py` (`assets/adstxt-check.js`), and the page's content security policy blocks every network connection, so the file never leaves the browser. sellers.json lookups stay in the command-line tool, because a page cannot fetch other sites' files.
+
+```bash
+node tests/checker.test.mjs                                         # must match adstxt-manager exactly
+uv run --with adstxt-manager python scripts/make_expected.py        # refresh tests/expected.json from the Python tool
+python3 scripts/make_psl.py path/to/public_suffix_list.dat          # refresh assets/psl.js
+```
+
 The build uses the Python standard library only. The site uses system fonts, sets no cookies and loads nothing from other servers. Every tool example on it is synthetic. The research page (`research/`) uses public ads.txt and sellers.json files, in aggregate, and names no company.
 
 ## License
