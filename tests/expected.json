@@ -1,0 +1,801 @@
+[
+ {
+  "file": "example.txt",
+  "expected": {
+   "lines": 16,
+   "records": 7,
+   "direct": 4,
+   "reseller": 3,
+   "exchanges": 4,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "domain-is-url",
+     "line": 10,
+     "message": "Field #1 must be a bare domain, not a URL: 'https://ssp-three.example'.",
+     "fix": "Remove the scheme and path, e.g. 'ssp.example'.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-relationship",
+     "line": 11,
+     "message": "Field #3 must be DIRECT or RESELLER, found 'RESELER'.",
+     "fix": "Did you mean RESELLER?",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "account-id-whitespace",
+     "line": 14,
+     "message": "Account ID '42 1' contains whitespace.",
+     "fix": "URL-encode spaces in the account ID, or fix the copy-paste.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "too-few-fields",
+     "line": 16,
+     "message": "Expected 3 or 4 comma-separated fields, found 1: 'ssp-eight.example'.",
+     "fix": "Format: <ad system domain>, <account id>, <DIRECT|RESELLER>[, <cert id>]",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-line",
+     "line": 7,
+     "message": "Duplicate of line 6: ssp-one.example, pub-1001, DIRECT, f08c47fec0942fa0.",
+     "fix": "Remove the repeated line.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "conflicting-relationship",
+     "line": 9,
+     "message": "ssp-two.example, 5521 is listed as both DIRECT and RESELLER (lines 8, 9).",
+     "fix": "Keep the one that matches the account's seller_type in the exchange's sellers.json.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "bad-cert-id",
+     "line": 15,
+     "message": "Field #4 'not-a-tag' does not look like a TAG ID (16 hex characters).",
+     "fix": "Use the exchange's TAG-ID or leave field #4 empty.",
+     "assumption": true
+    },
+    {
+     "severity": "info",
+     "code": "case-variant-id",
+     "line": 13,
+     "message": "Account ID 'abc-1' differs from line 12 only by case; IDs are case-sensitive at most exchanges.",
+     "fix": null,
+     "assumption": true
+    }
+   ]
+  }
+ },
+ {
+  "file": "clean.txt",
+  "expected": {
+   "lines": 3,
+   "records": 2,
+   "direct": 1,
+   "reseller": 1,
+   "exchanges": 2,
+   "findings": []
+  }
+ },
+ {
+  "file": "placeholder.txt",
+  "expected": {
+   "lines": 1,
+   "records": 0,
+   "direct": 0,
+   "reseller": 0,
+   "exchanges": 0,
+   "findings": [
+    {
+     "severity": "info",
+     "code": "placeholder-only",
+     "line": null,
+     "message": "Placeholder record only: no seller is authorised.",
+     "fix": null,
+     "assumption": false
+    }
+   ]
+  }
+ },
+ {
+  "file": "placeholder.txt",
+  "kind": "app-ads.txt",
+  "expected": {
+   "lines": 1,
+   "records": 0,
+   "direct": 0,
+   "reseller": 0,
+   "exchanges": 0,
+   "findings": [
+    {
+     "severity": "info",
+     "code": "placeholder-only",
+     "line": null,
+     "message": "Placeholder record only: no seller is authorised.",
+     "fix": null,
+     "assumption": false
+    }
+   ]
+  }
+ },
+ {
+  "file": "empty.txt",
+  "expected": {
+   "lines": 0,
+   "records": 0,
+   "direct": 0,
+   "reseller": 0,
+   "exchanges": 0,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "empty-file",
+     "line": null,
+     "message": "The file has no records. Empty files are deprecated (ads.txt 1.0.2 §3.2.1) and read as an error page by many crawlers.",
+     "fix": "To authorise nobody, use: placeholder.example.com, placeholder, DIRECT, placeholder",
+     "assumption": false
+    }
+   ]
+  }
+ },
+ {
+  "file": "variables-only.txt",
+  "expected": {
+   "lines": 3,
+   "records": 0,
+   "direct": 0,
+   "reseller": 0,
+   "exchanges": 0,
+   "findings": [
+    {
+     "severity": "warning",
+     "code": "no-records",
+     "line": null,
+     "message": "Only variables, no records: no seller is authorised.",
+     "fix": "Add your sellers, or the placeholder line if you authorise nobody.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "empty-variable",
+     "line": 3,
+     "message": "SUBDOMAIN has no value.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "unknown-variable",
+     "line": 2,
+     "message": "Unknown variable 'FOO'; consumers will ignore it.",
+     "fix": "Supported: CONTACT, SUBDOMAIN, INVENTORYPARTNERDOMAIN, OWNERDOMAIN, MANAGERDOMAIN.",
+     "assumption": false
+    }
+   ]
+  }
+ },
+ {
+  "file": "malformed.txt",
+  "expected": {
+   "lines": 9,
+   "records": 1,
+   "direct": 1,
+   "reseller": 0,
+   "exchanges": 1,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "too-few-fields",
+     "line": 1,
+     "message": "Expected 3 or 4 comma-separated fields, found 1: '<!doctype html>'.",
+     "fix": "Format: <ad system domain>, <account id>, <DIRECT|RESELLER>[, <cert id>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "too-few-fields",
+     "line": 2,
+     "message": "Expected 3 or 4 comma-separated fields, found 1: '<html><body>Not found</body></html>'.",
+     "fix": "Format: <ad system domain>, <account id>, <DIRECT|RESELLER>[, <cert id>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "too-few-fields",
+     "line": 3,
+     "message": "Expected 3 or 4 comma-separated fields, found 1: 'ssp-one.example 1234 DIRECT'.",
+     "fix": "Format: <ad system domain>, <account id>, <DIRECT|RESELLER>[, <cert id>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-variable",
+     "line": 4,
+     "message": "Not a valid variable line: '=nothing'.",
+     "fix": "Variables are NAME=value with no comma before the '='.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "too-few-fields",
+     "line": 5,
+     "message": "Expected 3 or 4 comma-separated fields, found 2: 'a, b'.",
+     "fix": "Format: <ad system domain>, <account id>, <DIRECT|RESELLER>[, <cert id>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "missing-domain",
+     "line": 6,
+     "message": "Field #1 (ad system domain) is empty.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "missing-account-id",
+     "line": 7,
+     "message": "Field #2 (account / seller ID) is empty.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-domain",
+     "line": 8,
+     "message": "Field #1 '-bad-.example' is not a valid domain name.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "too-many-fields",
+     "line": 9,
+     "message": "6 fields; only 4 are defined. Strict crawlers drop this line.",
+     "fix": "Put extension data after a ';' instead of extra commas.",
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "no-ownerdomain",
+     "line": null,
+     "message": "No OWNERDOMAIN. ads.txt 1.1 recommends it even when it equals this domain; buyers match it to sellers.json and schain.",
+     "fix": "Add OWNERDOMAIN=<your company's root domain>.",
+     "assumption": false
+    }
+   ]
+  }
+ },
+ {
+  "file": "variables.txt",
+  "expected": {
+   "lines": 13,
+   "records": 1,
+   "direct": 0,
+   "reseller": 1,
+   "exchanges": 1,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "bad-managerdomain-country",
+     "line": 3,
+     "message": "'XX' is not an ISO 3166-1 alpha-2 country code.",
+     "fix": "Use a two-letter code such as US, GB or FR, or leave it out for global.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 6,
+     "message": "MANAGERDOMAIN takes one domain and at most one country code.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 7,
+     "message": "MANAGERDOMAIN domain 'https://bad/' is not a domain name.",
+     "fix": "Syntax: MANAGERDOMAIN=<PSL+1 domain>[, <ISO country code>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-variable-domain",
+     "line": 8,
+     "message": "INVENTORYPARTNERDOMAIN='not a domain' is not a domain name.",
+     "fix": "Use a bare domain such as example.com: no scheme, path or spaces.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "ownerdomain-not-root",
+     "line": 1,
+     "message": "OWNERDOMAIN www.acme.co.uk is not a root domain (public suffix + 1).",
+     "fix": "Use acme.co.uk.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "multiple-ownerdomain",
+     "line": 2,
+     "message": "2 OWNERDOMAIN lines; only the first (www.acme.co.uk) is used.",
+     "fix": "Keep a single OWNERDOMAIN.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "managerdomain-not-root",
+     "line": 4,
+     "message": "MANAGERDOMAIN news.northwind.co.uk is not a root domain (public suffix + 1).",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 5,
+     "message": "More than one MANAGERDOMAIN for global (lines 4 and 5).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 7,
+     "message": "More than one MANAGERDOMAIN for global (lines 5 and 7).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "placeholder-with-records",
+     "line": 13,
+     "message": "The placeholder record is mixed with real records; it only belongs in otherwise empty files.",
+     "fix": "Remove the placeholder line.",
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "no-direct",
+     "line": null,
+     "message": "No DIRECT lines: every authorised seller is a reseller.",
+     "fix": null,
+     "assumption": true
+    }
+   ]
+  }
+ },
+ {
+  "file": "variables.txt",
+  "host": "acme.co.uk",
+  "expected": {
+   "lines": 13,
+   "records": 1,
+   "direct": 0,
+   "reseller": 1,
+   "exchanges": 1,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "bad-managerdomain-country",
+     "line": 3,
+     "message": "'XX' is not an ISO 3166-1 alpha-2 country code.",
+     "fix": "Use a two-letter code such as US, GB or FR, or leave it out for global.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 6,
+     "message": "MANAGERDOMAIN takes one domain and at most one country code.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 7,
+     "message": "MANAGERDOMAIN domain 'https://bad/' is not a domain name.",
+     "fix": "Syntax: MANAGERDOMAIN=<PSL+1 domain>[, <ISO country code>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-variable-domain",
+     "line": 8,
+     "message": "INVENTORYPARTNERDOMAIN='not a domain' is not a domain name.",
+     "fix": "Use a bare domain such as example.com: no scheme, path or spaces.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "subdomain-outside-root",
+     "line": 10,
+     "message": "SUBDOMAIN=elsewhere.example is not a subdomain of acme.co.uk.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "subdomain-outside-root",
+     "line": 11,
+     "message": "SUBDOMAIN=acme.co.uk is not a subdomain of acme.co.uk.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "ownerdomain-not-root",
+     "line": 1,
+     "message": "OWNERDOMAIN www.acme.co.uk is not a root domain (public suffix + 1).",
+     "fix": "Use acme.co.uk.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "multiple-ownerdomain",
+     "line": 2,
+     "message": "2 OWNERDOMAIN lines; only the first (www.acme.co.uk) is used.",
+     "fix": "Keep a single OWNERDOMAIN.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "managerdomain-not-root",
+     "line": 4,
+     "message": "MANAGERDOMAIN news.northwind.co.uk is not a root domain (public suffix + 1).",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 5,
+     "message": "More than one MANAGERDOMAIN for global (lines 4 and 5).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 7,
+     "message": "More than one MANAGERDOMAIN for global (lines 5 and 7).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "placeholder-with-records",
+     "line": 13,
+     "message": "The placeholder record is mixed with real records; it only belongs in otherwise empty files.",
+     "fix": "Remove the placeholder line.",
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "no-direct",
+     "line": null,
+     "message": "No DIRECT lines: every authorised seller is a reseller.",
+     "fix": null,
+     "assumption": true
+    }
+   ]
+  }
+ },
+ {
+  "file": "variables.txt",
+  "host": "www.acme.co.uk",
+  "expected": {
+   "lines": 13,
+   "records": 1,
+   "direct": 0,
+   "reseller": 1,
+   "exchanges": 1,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "bad-managerdomain-country",
+     "line": 3,
+     "message": "'XX' is not an ISO 3166-1 alpha-2 country code.",
+     "fix": "Use a two-letter code such as US, GB or FR, or leave it out for global.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 6,
+     "message": "MANAGERDOMAIN takes one domain and at most one country code.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 7,
+     "message": "MANAGERDOMAIN domain 'https://bad/' is not a domain name.",
+     "fix": "Syntax: MANAGERDOMAIN=<PSL+1 domain>[, <ISO country code>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-variable-domain",
+     "line": 8,
+     "message": "INVENTORYPARTNERDOMAIN='not a domain' is not a domain name.",
+     "fix": "Use a bare domain such as example.com: no scheme, path or spaces.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "ownerdomain-not-root",
+     "line": 1,
+     "message": "OWNERDOMAIN www.acme.co.uk is not a root domain (public suffix + 1).",
+     "fix": "Use acme.co.uk.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "multiple-ownerdomain",
+     "line": 2,
+     "message": "2 OWNERDOMAIN lines; only the first (www.acme.co.uk) is used.",
+     "fix": "Keep a single OWNERDOMAIN.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "managerdomain-not-root",
+     "line": 4,
+     "message": "MANAGERDOMAIN news.northwind.co.uk is not a root domain (public suffix + 1).",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 5,
+     "message": "More than one MANAGERDOMAIN for global (lines 4 and 5).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 7,
+     "message": "More than one MANAGERDOMAIN for global (lines 5 and 7).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "subdomain-from-subdomain",
+     "line": 9,
+     "message": "Only the root domain's ads.txt may declare SUBDOMAIN; crawlers ignore it here.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "subdomain-from-subdomain",
+     "line": 10,
+     "message": "Only the root domain's ads.txt may declare SUBDOMAIN; crawlers ignore it here.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "subdomain-from-subdomain",
+     "line": 11,
+     "message": "Only the root domain's ads.txt may declare SUBDOMAIN; crawlers ignore it here.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "placeholder-with-records",
+     "line": 13,
+     "message": "The placeholder record is mixed with real records; it only belongs in otherwise empty files.",
+     "fix": "Remove the placeholder line.",
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "no-direct",
+     "line": null,
+     "message": "No DIRECT lines: every authorised seller is a reseller.",
+     "fix": null,
+     "assumption": true
+    }
+   ]
+  }
+ },
+ {
+  "file": "variables.txt",
+  "kind": "app-ads.txt",
+  "expected": {
+   "lines": 13,
+   "records": 1,
+   "direct": 0,
+   "reseller": 1,
+   "exchanges": 1,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "bad-managerdomain-country",
+     "line": 3,
+     "message": "'XX' is not an ISO 3166-1 alpha-2 country code.",
+     "fix": "Use a two-letter code such as US, GB or FR, or leave it out for global.",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 6,
+     "message": "MANAGERDOMAIN takes one domain and at most one country code.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-managerdomain",
+     "line": 7,
+     "message": "MANAGERDOMAIN domain 'https://bad/' is not a domain name.",
+     "fix": "Syntax: MANAGERDOMAIN=<PSL+1 domain>[, <ISO country code>]",
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-variable-domain",
+     "line": 8,
+     "message": "INVENTORYPARTNERDOMAIN='not a domain' is not a domain name.",
+     "fix": "Use a bare domain such as example.com: no scheme, path or spaces.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "ownerdomain-not-root",
+     "line": 1,
+     "message": "OWNERDOMAIN www.acme.co.uk is not a root domain (public suffix + 1).",
+     "fix": "Use acme.co.uk.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "multiple-ownerdomain",
+     "line": 2,
+     "message": "2 OWNERDOMAIN lines; only the first (www.acme.co.uk) is used.",
+     "fix": "Keep a single OWNERDOMAIN.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "managerdomain-not-root",
+     "line": 4,
+     "message": "MANAGERDOMAIN news.northwind.co.uk is not a root domain (public suffix + 1).",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 5,
+     "message": "More than one MANAGERDOMAIN for global (lines 4 and 5).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "duplicate-managerdomain",
+     "line": 7,
+     "message": "More than one MANAGERDOMAIN for global (lines 5 and 7).",
+     "fix": "Declare one manager per country, plus at most one global.",
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "placeholder-with-records",
+     "line": 13,
+     "message": "The placeholder record is mixed with real records; it only belongs in otherwise empty files.",
+     "fix": "Remove the placeholder line.",
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "no-direct",
+     "line": null,
+     "message": "No DIRECT lines: every authorised seller is a reseller.",
+     "fix": null,
+     "assumption": true
+    },
+    {
+     "severity": "info",
+     "code": "subdomain-in-app-ads",
+     "line": 9,
+     "message": "SUBDOMAIN is unused in app-ads.txt and ignored by crawlers.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "subdomain-in-app-ads",
+     "line": 10,
+     "message": "SUBDOMAIN is unused in app-ads.txt and ignored by crawlers.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "info",
+     "code": "subdomain-in-app-ads",
+     "line": 11,
+     "message": "SUBDOMAIN is unused in app-ads.txt and ignored by crawlers.",
+     "fix": null,
+     "assumption": false
+    }
+   ]
+  }
+ },
+ {
+  "file": "crlf.txt",
+  "expected": {
+   "lines": 4,
+   "records": 2,
+   "direct": 1,
+   "reseller": 1,
+   "exchanges": 2,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "too-few-fields",
+     "line": 4,
+     "message": "Expected 3 or 4 comma-separated fields, found 1: '\\ufeff'.",
+     "fix": "Format: <ad system domain>, <account id>, <DIRECT|RESELLER>[, <cert id>]",
+     "assumption": false
+    }
+   ]
+  }
+ },
+ {
+  "file": "latin1.txt",
+  "expected": {
+   "lines": 1,
+   "records": 0,
+   "direct": 0,
+   "reseller": 0,
+   "exchanges": 0,
+   "findings": [
+    {
+     "severity": "error",
+     "code": "no-valid-records",
+     "line": null,
+     "message": "No valid records: every data line is malformed, so buyers will treat the file as empty.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "error",
+     "code": "bad-domain",
+     "line": 1,
+     "message": "Field #1 'ï»¿ssp-one.example' is not a valid domain name.",
+     "fix": null,
+     "assumption": false
+    },
+    {
+     "severity": "warning",
+     "code": "not-utf8",
+     "line": null,
+     "message": "File is not valid UTF-8; read as Latin-1.",
+     "fix": "Save the file as UTF-8 and serve it with 'Content-Type: text/plain; charset=utf-8'.",
+     "assumption": false
+    }
+   ]
+  }
+ }
+]

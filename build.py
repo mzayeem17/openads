@@ -33,7 +33,7 @@ def runs_as(t: dict) -> str:
     return "Python library"
 
 
-def page(title: str, description: str, body: str, root: str, current: str) -> str:
+def page(title: str, description: str, body: str, root: str, current: str, scripts: tuple[str, ...] = (), head: str = "") -> str:
     def nav(href: str, label: str, key: str) -> str:
         cur = ' aria-current="page"' if key == current else ""
         return f'<a href="{root}{href}"{cur}>{label}</a>'
@@ -52,7 +52,7 @@ def page(title: str, description: str, body: str, root: str, current: str) -> st
 <meta property="og:description" content="{e(description)}">
 <meta property="og:type" content="website">
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{root}assets/site.css">
+<link rel="stylesheet" href="{root}assets/site.css">{head}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -84,6 +84,7 @@ def page(title: str, description: str, body: str, root: str, current: str) -> st
       <li><a href="{root}use-cases.html">Use cases</a></li>
       <li><a href="{root}install.html">Install</a></li>
       <li><a href="{root}state-of-ads-txt.html">State of ads.txt</a></li>
+      <li><a href="{root}ads-txt-checker.html">ads.txt checker</a></li>
       <li><a href="{root}tools/openads-core.html">OpenAds core</a></li>
       <li><a href="{REPOS}">All repositories</a></li>
     </ul></nav>
@@ -93,7 +94,7 @@ def page(title: str, description: str, body: str, root: str, current: str) -> st
     <p>Every tool example on this site is synthetic. The research uses public ads.txt and sellers.json files and names no company. No cookies, no tracking, nothing loaded from other servers.</p>
   </div>
 </footer>
-<script src="{root}assets/site.js" defer></script>
+{"".join(f'<script src="{root}assets/{js}" defer></script>' for js in scripts)}<script src="{root}assets/site.js" defer></script>
 </body>
 </html>
 """
@@ -252,6 +253,8 @@ def tool_page(t: dict) -> str:
     why = "\n".join(f"<p>{e(p)}</p>" for p in t["why"])
     sample = "" if not t["sample_q"] else f'<section class="section" id="sample"><h2>What an answer looks like</h2>{verdict(t, root, link=False)}</section>'
     after = f"<p>{e(t['after_quickstart'])}</p>" if t.get("after_quickstart") else ""
+    if t["slug"] == "adstxt-manager":
+        after += f'<p>No install at all: paste a file into the <a href="{root}ads-txt-checker.html">in-browser ads.txt checker</a> for the same line-by-line syntax checks, without the sellers.json lookups.</p>'
     if t["pypi"] and not is_core:
         qs_intro = "It is on PyPI, so with <a href=\"https://docs.astral.sh/uv/\">uv</a> installed there is nothing to clone:"
     elif is_core:
@@ -559,7 +562,9 @@ def research() -> str:
 </section>
 
 <section class="section" id="check-yours"><h2>Check your own file</h2>
-<p>The crawl used <a href="tools/adstxt-manager.html">adstxt-manager</a>, which is free and open source. It reads your ads.txt the way a buyer's crawler does and checks every line against sellers.json.</p>
+<p>Paste your ads.txt or app-ads.txt into the <a href="ads-txt-checker.html">in-browser checker</a>: nothing to install, and the file never leaves your browser. It runs the same ads.txt 1.1 checks as the crawl.</p>
+<p class="actions cta"><a class="btn" href="ads-txt-checker.html">Check your own file</a></p>
+<p>To also look up every seller ID in the exchanges' sellers.json, as the crawl did, use <a href="tools/adstxt-manager.html">adstxt-manager</a>, which is free and open source:</p>
 {code(["uvx adstxt-manager check yoursite.com --lines"])}
 </section>
 
@@ -585,6 +590,89 @@ def research() -> str:
     )
 
 
+# The checker page may run only this site's own scripts and may not open any connection.
+CHECKER_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "connect-src 'none'; form-action 'none'; base-uri 'none'"
+)
+
+
+def checker() -> str:
+    unlisted = pct(json.loads(RESEARCH.read_text(encoding="utf-8"))["headline"]["unlisted"])
+    body = """
+<section class="tool-hero"><div class="wrap narrow">
+  <p class="eyebrow">Free tool · Runs in your browser</p>
+  <h1>ads.txt checker</h1>
+  <p class="lede">Paste your ads.txt or app-ads.txt and see every line a buyer's crawler would reject or doubt, with the fix for each. Nothing is uploaded: the check runs on this page, and the page is not allowed to connect to anything.</p>
+</div></section>
+<div class="wrap narrow chk">
+
+<form id="chk-form" class="chk-form" novalidate>
+  <div class="chk-row">
+    <fieldset class="chk-kind">
+      <legend>File</legend>
+      <label><input type="radio" name="kind" value="ads.txt" checked> ads.txt</label>
+      <label><input type="radio" name="kind" value="app-ads.txt"> app-ads.txt</label>
+    </fieldset>
+    <div class="chk-host">
+      <label for="chk-host">Your domain <span class="muted">(optional)</span></label>
+      <input id="chk-host" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="yoursite.com">
+      <p class="chk-hint muted">Gives you a link to your live file: open it, copy everything and paste it below. Also used for the SUBDOMAIN check.</p>
+      <p class="chk-hint"><a id="chk-open" href="#chk-host" target="_blank" rel="noopener noreferrer" hidden>Open your file</a></p>
+    </div>
+  </div>
+  <div id="chk-drop" class="chk-drop">
+    <label for="chk-text">File contents</label>
+    <textarea id="chk-text" rows="14" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" placeholder="ssp.example, 12345, DIRECT, f08c47fec0942fa0"></textarea>
+    <input id="chk-file" class="chk-file" type="file" accept=".txt,text/plain">
+    <p class="chk-hint muted">Paste the text, drop the file here, or <label class="chk-pick" for="chk-file">choose a file</label>.</p>
+  </div>
+  <p class="actions chk-actions">
+    <button class="btn" type="submit">Check file</button>
+    <button class="btn quiet" type="button" id="chk-example">Try an example</button>
+    <button class="btn quiet" type="button" id="chk-clear">Clear</button>
+  </p>
+</form>
+
+<section id="chk-out" class="chk-out" aria-live="polite" tabindex="-1" hidden></section>
+<noscript><p class="chk-empty">The checker needs JavaScript. It runs entirely on this page and sends nothing anywhere.</p></noscript>
+
+<section class="section" id="checks"><h2>What it checks</h2>
+<ul class="plain">
+<li><strong>Every line against ads.txt 1.1.</strong> Three or four fields, a bare domain in field 1 (not a URL), no spaces in the seller ID, DIRECT or RESELLER spelled right, and a 16-character TAG-ID in field 4.</li>
+<li><strong>Duplicates and conflicts.</strong> Repeated lines, the same seller marked both DIRECT and RESELLER, and seller IDs that differ only by capital letters.</li>
+<li><strong>Variables.</strong> OWNERDOMAIN and MANAGERDOMAIN present, well formed and on a root domain; country codes valid; SUBDOMAIN pointing under your own domain.</li>
+<li><strong>The whole file.</strong> Empty files, files with no valid line (often an HTML error page served as ads.txt), a placeholder mixed with real sellers, and text that is not UTF-8.</li>
+</ul>
+<p>The rules, finding codes and wording are the same as <a href="tools/adstxt-manager.html">adstxt-manager</a>'s, and both give the same results on the same file. Findings marked "Judgement call" are good practice rather than the spec.</p>
+</section>
+
+<section class="section" id="not-checked"><h2>What it cannot check</h2>
+<p>Whether each seller ID is real. That needs each exchange's sellers.json, and a web page is not allowed to download files from other sites. The <a href="state-of-ads-txt.html">State of ads.txt</a> research found that on the median site, """ + unlisted + """ of lines name a seller ID the exchange does not list, so this second check is worth running:</p>
+""" + code(["uvx adstxt-manager check yoursite.com --lines"]) + """
+<p>It also fetches the file itself, the way a buyer's crawler does: following redirects, and reading app-ads.txt from the developer domain in the store listing.</p>
+</section>
+
+<section class="section" id="privacy"><h2>Privacy</h2>
+<ul class="plain">
+<li>The file is read and checked by code on this page. It is not uploaded, stored or logged.</li>
+<li>The page's content security policy blocks every network connection, so it could not send the file even by mistake.</li>
+<li>No cookies, no analytics. The code is open source in <a href="https://github.com/mzayeem17/openads">the site's repository</a>.</li>
+</ul>
+</section>
+</div>
+"""
+    return page(
+        "ads.txt checker: check your ads.txt or app-ads.txt in your browser | OpenAds",
+        "Free ads.txt and app-ads.txt checker. Paste your file and see every line buyers would reject, with the fix. Runs in your browser; nothing is uploaded.",
+        body,
+        "",
+        "checker",
+        scripts=("psl.js", "adstxt-check.js", "checker.js"),
+        head=f'\n<meta http-equiv="Content-Security-Policy" content="{CHECKER_CSP}">',
+    )
+
+
 def main() -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -594,10 +682,11 @@ def main() -> None:
     (OUT / "use-cases.html").write_text(use_cases(), encoding="utf-8")
     (OUT / "install.html").write_text(install(), encoding="utf-8")
     (OUT / "state-of-ads-txt.html").write_text(research(), encoding="utf-8")
+    (OUT / "ads-txt-checker.html").write_text(checker(), encoding="utf-8")
     for t in TOOLS:
         (OUT / "tools" / f"{t['slug']}.html").write_text(tool_page(t), encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"Built {4 + len(TOOLS)} pages into {OUT}")
+    print(f"Built {5 + len(TOOLS)} pages into {OUT}")
 
 
 if __name__ == "__main__":

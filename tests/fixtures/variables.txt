@@ -1,0 +1,13 @@
+OWNERDOMAIN=www.acme.co.uk
+OWNERDOMAIN=acme.co.uk
+MANAGERDOMAIN=northwind.example, XX
+MANAGERDOMAIN=news.northwind.co.uk
+MANAGERDOMAIN=other.example
+MANAGERDOMAIN=a.example, US, extra
+MANAGERDOMAIN=https://bad/
+INVENTORYPARTNERDOMAIN=not a domain
+SUBDOMAIN=sports.acme.co.uk
+SUBDOMAIN=elsewhere.example
+SUBDOMAIN=acme.co.uk
+ssp-one.example, 1, RESELLER
+placeholder.example.com, placeholder, DIRECT, placeholder
