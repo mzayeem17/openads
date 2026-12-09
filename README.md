@@ -28,7 +28,7 @@ python3 build.py        # writes the site to _site/
 node serve.mjs          # preview at http://localhost:4180
 ```
 
-The build uses the Python standard library only. The site uses system fonts, sets no cookies and loads nothing from other servers. Every example on it is synthetic.
+The build uses the Python standard library only. The site uses system fonts, sets no cookies and loads nothing from other servers. Every tool example on it is synthetic. The research page (`research/`) uses public ads.txt and sellers.json files, in aggregate, and names no company.
 
 ## License
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from html import escape as e
 from pathlib import Path
@@ -62,6 +63,7 @@ def page(title: str, description: str, body: str, root: str, current: str) -> st
       {nav("index.html#tools", "Tools", "tools")}
       {nav("use-cases.html", "Use cases", "use-cases")}
       {nav("install.html", "Install", "install")}
+      {nav("state-of-ads-txt.html", "Research", "research")}
       <a href="{REPOS}">GitHub</a>
     </nav>
   </div>
@@ -81,13 +83,14 @@ def page(title: str, description: str, body: str, root: str, current: str) -> st
     <nav aria-label="Site"><p class="foot-h">Site</p><ul>
       <li><a href="{root}use-cases.html">Use cases</a></li>
       <li><a href="{root}install.html">Install</a></li>
+      <li><a href="{root}state-of-ads-txt.html">State of ads.txt</a></li>
       <li><a href="{root}tools/openads-core.html">OpenAds core</a></li>
       <li><a href="{REPOS}">All repositories</a></li>
     </ul></nav>
   </div>
   <div class="wrap foot-base">
     <p>© 2026 Mohttashim Zayeem Chekan. Open source under the MIT license.</p>
-    <p>Every example on this site is synthetic. No cookies, no tracking, nothing loaded from other servers.</p>
+    <p>Every tool example on this site is synthetic. The research uses public ads.txt and sellers.json files and names no company. No cookies, no tracking, nothing loaded from other servers.</p>
   </div>
 </footer>
 <script src="{root}assets/site.js" defer></script>
@@ -432,6 +435,156 @@ def install() -> str:
     )
 
 
+RESEARCH = ROOT / "research" / "state-of-ads-txt-2026-12.json"
+
+
+def pct(x: float | None) -> str:
+    return "—" if x is None else f"{round(x * 100):d}%"
+
+
+def num(x: float | int | None) -> str:
+    return "—" if x is None else f"{x:,.0f}"
+
+
+def bars(rows: list[dict], label: str, kind: str = "") -> str:
+    items = []
+    for r in rows:
+        w = max(0.0, min(1.0, float(r["share"]))) * 100
+        items.append(
+            f'<li><span class="bar-label">{e(str(r[label]))}</span>'
+            f'<span class="bar-track" aria-hidden="true"><span class="bar-fill {kind}" style="width:{w:.1f}%"></span></span>'
+            f'<span class="bar-val"><strong>{pct(r["share"])}</strong> · {num(r["sites"])} sites</span></li>'
+        )
+    return f'<ul class="bars">{"".join(items)}</ul>'
+
+
+def histogram(rows: list[dict]) -> str:
+    W, H, ml, mb, mt = 640, 230, 44, 40, 22
+    top = max(r["sites"] for r in rows)
+    step = 200 if top > 400 else 100
+    ymax = -(-top // step) * step
+    bw = (W - ml - 8) / len(rows)
+    y = lambda v: mt + (H - mt - mb) * (1 - v / ymax)
+    parts = []
+    for v in range(0, ymax + 1, step):
+        parts.append(f'<line class="grid" x1="{ml}" x2="{W - 8}" y1="{y(v):.1f}" y2="{y(v):.1f}"/>'
+                     f'<text class="tick" x="{ml - 6}" y="{y(v) + 4:.1f}" text-anchor="end">{v:,}</text>')
+    for i, r in enumerate(rows):
+        x = ml + i * bw + bw * 0.1
+        parts.append(f'<rect class="hist" x="{x:.1f}" y="{y(r["sites"]):.1f}" width="{bw * 0.8:.1f}" height="{y(0) - y(r["sites"]):.1f}" rx="2"><title>{e(r["bucket"])}: {r["sites"]:,} sites</title></rect>'
+                     f'<text class="val" x="{x + bw * 0.4:.1f}" y="{y(r["sites"]) - 5:.1f}" text-anchor="middle">{r["sites"]:,}</text>'
+                     f'<text class="tick" x="{x + bw * 0.4:.1f}" y="{H - mb + 16}" text-anchor="middle">{e(r["bucket"].split("–")[0])}%</text>')
+    parts.append(f'<text class="tick" x="{(ml + W) / 2:.0f}" y="{H - 4}" text-anchor="middle">Share of the site\'s lines that are unlisted</text>')
+    label = "Sites by share of lines unlisted: " + ", ".join(f'{r["bucket"]} {r["sites"]}' for r in rows)
+    return f'<svg class="histogram" viewBox="0 0 {W} {H}" role="img" aria-label="{e(label)}">{"".join(parts)}</svg>'
+
+
+def research() -> str:
+    d = json.loads(RESEARCH.read_text(encoding="utf-8"))
+    h = d["headline"]
+    rep = {r["min_sites"]: r for r in d["repeat_unlisted"]}
+    cov = "".join(
+        f'<span class="seg seg-{i}" style="flex-grow:{r["share"]:.4f}"></span>' for i, r in enumerate(d["coverage"])
+    )
+    cov_legend = "".join(
+        f'<li><span class="sw seg-{i}" aria-hidden="true"></span><span>{e(r["outcome"])}</span>'
+        f'<span class="n">{num(r["domains"])}</span><span class="n muted">{pct(r["share"])}</span></li>'
+        for i, r in enumerate(d["coverage"])
+    )
+    ex_rows = "".join(
+        f'<tr><th scope="row">{e(r["exchange"])}</th><td>{num(r["sites"])}</td><td>{pct(r["median_unlisted"])}</td>'
+        f'<td>{pct(r["sites_with_unlisted"])}</td><td>{pct(r["median_mismatch"])}</td>'
+        f'<td>{e(r["sellers_listed"] or "—")}</td><td>{e(r["sellers_json"])}</td></tr>'
+        for r in d["exchanges"]
+    )
+    band_rows = "".join(
+        f'<tr><th scope="row">{e(r["band"])}</th><td>{num(r["sites"])}</td><td>{pct(r["unlisted"])}</td><td>{pct(r["verified"])}</td></tr>'
+        for r in d["rank_bands"]
+    )
+    kpis = [
+        ("Sites with a usable ads.txt", num(h["sites"])),
+        ("Lines checked", f'{h["lines"] / 1e6:.1f}M'),
+        ("Lines that verify, median site", pct(h["verified"])),
+        ("Wrong DIRECT or RESELLER, median site", pct(h["mismatch"])),
+        ("Files with no errors or warnings", num(h["clean_sites"])),
+    ]
+    kpi_html = "".join(f'<div class="kpi"><p class="kpi-l">{e(a)}</p><p class="kpi-v">{b}</p></div>' for a, b in kpis)
+    body = f"""
+<section class="tool-hero"><div class="wrap narrow">
+  <p class="eyebrow">Research · December 2026</p>
+  <h1>State of ads.txt: 10,000 sites</h1>
+  <p class="lede">We crawled the {num(h["domains"])} most visited domains and checked every ads.txt line against the exchange's own sellers.json. On the median site, <strong>{pct(h["unlisted"])}</strong> of lines name a seller ID that the exchange does not list, and only <strong>{pct(h["verified"])}</strong> verify cleanly.</p>
+</div></section>
+<div class="wrap narrow report">
+
+<div class="kpis">{kpi_html}</div>
+
+<section class="section" id="coverage"><h2>What the 10,000 domains returned</h2>
+<p class="section-lede">Many top domains are infrastructure with no ads to sell. "Refused this tool" is inconclusive: a bot filter may still let a buyer's crawler through.</p>
+<div class="stack" role="img" aria-label="{e(", ".join(r["outcome"] + " " + pct(r["share"]) for r in d["coverage"]))}">{cov}</div>
+<ul class="legend">{cov_legend}</ul>
+</section>
+
+<section class="section" id="problems"><h2>Problems found</h2>
+<p class="section-lede">Share of the {num(h["sites"])} sites with a usable file that have each problem at least once.</p>
+{bars(d["problems"], "problem")}
+</section>
+
+<section class="section" id="distribution"><h2>How much of each file points at unlisted sellers</h2>
+<p class="section-lede">Number of sites in each band. The spike at 90–100% is mostly files with a single line whose one seller the exchange doesn't list.</p>
+<div class="chart-box">{histogram(d["unlisted_hist"])}</div>
+</section>
+
+<section class="section" id="repeats"><h2>The same unlisted IDs turn up everywhere</h2>
+<p><strong>{num(rep[100]["ids"])}</strong> unlisted seller IDs each appear on 100 or more sites, and <strong>{num(rep[500]["ids"])}</strong> on 500 or more. The most widespread appears on <strong>{num(rep[1]["most_sites_for_one_id"])}</strong> sites. That points at a small number of resellers and exchanges whose records don't match, not at thousands of careless publishers.</p>
+</section>
+
+<section class="section" id="exchanges"><h2>The 20 exchanges listed on the most sites</h2>
+<p class="section-lede">Exchanges are labelled by how many sites list them, not named. "Unlisted" and "wrong relationship" are medians across the sites that list the exchange. An exchange whose sellers.json holds few sellers will show many unlisted IDs whatever publishers do, so a high rate can be a gap on either side.</p>
+<div class="table-scroll"><table class="finder report-table">
+<thead><tr><th scope="col">Exchange</th><th scope="col">Sites listing it</th><th scope="col">Lines unlisted, median site</th><th scope="col">Sites with any unlisted</th><th scope="col">Wrong relationship, median site</th><th scope="col">Sellers in its sellers.json</th><th scope="col">sellers.json</th></tr></thead>
+<tbody>{ex_rows}</tbody></table></div>
+</section>
+
+<section class="section" id="dead"><h2>Exchanges that no longer answer, still listed</h2>
+<p class="section-lede">Share of sites with a usable file that still carry at least one line for an exchange whose sellers.json did not answer during the crawl.</p>
+{bars(d["dead_exchanges"], "exchange", "muted")}
+</section>
+
+<section class="section" id="rank"><h2>By rank</h2>
+<p class="section-lede">Higher-ranked sites are only slightly tidier.</p>
+<div class="table-scroll"><table class="finder report-table">
+<thead><tr><th scope="col">Rank</th><th scope="col">Sites with a usable file</th><th scope="col">Lines unlisted, median site</th><th scope="col">Lines that verify, median site</th></tr></thead>
+<tbody>{band_rows}</tbody></table></div>
+</section>
+
+<section class="section" id="check-yours"><h2>Check your own file</h2>
+<p>The crawl used <a href="tools/adstxt-manager.html">adstxt-manager</a>, which is free and open source. It reads your ads.txt the way a buyer's crawler does and checks every line against sellers.json.</p>
+{code(["uvx adstxt-manager check yoursite.com --lines"])}
+</section>
+
+<section class="section" id="method"><h2>Method and caveats</h2>
+<ul class="plain">
+<li><strong>Sites.</strong> The first 10,000 domains of the <a href="https://tranco-list.eu/">Tranco</a> top-sites list, crawled on 9 December 2026. Each /ads.txt was fetched over HTTPS (HTTP only when HTTPS could not connect), following redirects as ads.txt 1.1 allows.</li>
+<li><strong>Checks.</strong> Each line was parsed against ads.txt 1.1, then looked up in the exchange's sellers.json: does the seller ID exist, and does DIRECT or RESELLER match the seller type the exchange gives. Each sellers.json was fetched once for the whole crawl.</li>
+<li><strong>Medians, not totals.</strong> A few very large files hold a large share of all lines, so totals would mostly describe those files. Figures are medians per site unless they say otherwise.</li>
+<li><strong>"Unlisted" is not always the publisher's fault.</strong> The ID may belong to a closed account, or the exchange's sellers.json may be incomplete.</li>
+<li><strong>Refused and unanswered.</strong> Domains that refused this tool (HTTP 401, 403, 405, 406 or 429) count as inconclusive, not as missing a file. Some timeouts may come from the crawl's own load.</li>
+<li><strong>Unreadable sellers.json.</strong> Lines for exchanges without a readable sellers.json count as neither verified nor unlisted.</li>
+<li><strong>No company is named.</strong> The report gives aggregate figures only. The data behind every chart is in <a href="{GH}/openads/blob/main/research/state-of-ads-txt-2026-12.json">the site's repository</a>.</li>
+</ul>
+</section>
+</div>
+"""
+    return page(
+        "State of ads.txt: 10,000 sites | OpenAds",
+        f"On the median top site, {pct(h['unlisted'])} of ads.txt lines name a seller ID the exchange's sellers.json does not list. A crawl of 10,000 domains, December 2026.",
+        body,
+        "",
+        "research",
+    )
+
+
 def main() -> None:
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -440,10 +593,11 @@ def main() -> None:
     (OUT / "index.html").write_text(home(), encoding="utf-8")
     (OUT / "use-cases.html").write_text(use_cases(), encoding="utf-8")
     (OUT / "install.html").write_text(install(), encoding="utf-8")
+    (OUT / "state-of-ads-txt.html").write_text(research(), encoding="utf-8")
     for t in TOOLS:
         (OUT / "tools" / f"{t['slug']}.html").write_text(tool_page(t), encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    print(f"Built {3 + len(TOOLS)} pages into {OUT}")
+    print(f"Built {4 + len(TOOLS)} pages into {OUT}")
 
 
 if __name__ == "__main__":

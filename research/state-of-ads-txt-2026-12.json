@@ -1,0 +1,423 @@
+{
+ "crawled": "2026-12-09",
+ "source": "Tranco top-sites list, first 10,000 domains; checked with adstxt-manager bulk mode",
+ "headline": {
+  "domains": 10000,
+  "sites": 2088,
+  "lines": 1804820,
+  "exchanges": 2563,
+  "median_lines": 252.5,
+  "median_exchanges": 66.5,
+  "verified": 0.6583258041691613,
+  "unlisted": 0.18546029252096452,
+  "mismatch": 0.07268082163712734,
+  "clean_sites": 166
+ },
+ "coverage": [
+  {
+   "outcome": "Usable ads.txt",
+   "domains": 2088,
+   "share": 0.2088
+  },
+  {
+   "outcome": "No ads.txt (404)",
+   "domains": 3342,
+   "share": 0.3342
+  },
+  {
+   "outcome": "Did not answer",
+   "domains": 2590,
+   "share": 0.259
+  },
+  {
+   "outcome": "Refused this tool",
+   "domains": 838,
+   "share": 0.0838
+  },
+  {
+   "outcome": "Web page, empty file or other error",
+   "domains": 1142,
+   "share": 0.1142
+  }
+ ],
+ "problems": [
+  {
+   "code": "seller-id-not-found",
+   "problem": "A seller ID the exchange's sellers.json does not list",
+   "sites": 1872,
+   "share": 0.896551724137931
+  },
+  {
+   "code": "direct-but-intermediary",
+   "problem": "A DIRECT line the exchange lists as an intermediary",
+   "sites": 1631,
+   "share": 0.7811302681992337
+  },
+  {
+   "code": "direct-domain-mismatch",
+   "problem": "A DIRECT line whose seller domain is someone else's",
+   "sites": 1542,
+   "share": 0.7385057471264368
+  },
+  {
+   "code": "reseller-but-publisher",
+   "problem": "A RESELLER line the exchange lists as the publisher",
+   "sites": 1472,
+   "share": 0.7049808429118773
+  },
+  {
+   "code": "exchange-unreachable",
+   "problem": "A line for an exchange that no longer answers",
+   "sites": 1334,
+   "share": 0.6388888888888888
+  },
+  {
+   "code": "duplicate-line",
+   "problem": "Duplicate lines",
+   "sites": 1278,
+   "share": 0.6120689655172413
+  },
+  {
+   "code": "conflicting-relationship",
+   "problem": "The same seller as both DIRECT and RESELLER",
+   "sites": 1086,
+   "share": 0.5201149425287356
+  },
+  {
+   "code": "syntax",
+   "problem": "A syntax error a crawler would reject",
+   "sites": 615,
+   "share": 0.29454022988505746
+  }
+ ],
+ "unlisted_hist": [
+  {
+   "bucket": "0–10%",
+   "sites": 601
+  },
+  {
+   "bucket": "10–20%",
+   "sites": 505
+  },
+  {
+   "bucket": "20–30%",
+   "sites": 495
+  },
+  {
+   "bucket": "30–40%",
+   "sites": 276
+  },
+  {
+   "bucket": "40–50%",
+   "sites": 62
+  },
+  {
+   "bucket": "50–60%",
+   "sites": 41
+  },
+  {
+   "bucket": "60–70%",
+   "sites": 11
+  },
+  {
+   "bucket": "70–80%",
+   "sites": 7
+  },
+  {
+   "bucket": "80–90%",
+   "sites": 5
+  },
+  {
+   "bucket": "90–100%",
+   "sites": 85
+  }
+ ],
+ "repeat_unlisted": [
+  {
+   "min_sites": 1,
+   "ids": 107635,
+   "most_sites_for_one_id": 919
+  },
+  {
+   "min_sites": 10,
+   "ids": 5845,
+   "most_sites_for_one_id": 919
+  },
+  {
+   "min_sites": 100,
+   "ids": 663,
+   "most_sites_for_one_id": 919
+  },
+  {
+   "min_sites": 500,
+   "ids": 27,
+   "most_sites_for_one_id": 919
+  }
+ ],
+ "exchanges": [
+  {
+   "exchange": "Exchange A",
+   "sites": 2031,
+   "median_unlisted": 0.1643835616438356,
+   "sites_with_unlisted": 0.6637124569177745,
+   "median_mismatch": 0.04,
+   "sellers_listed": "Over 50,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange B",
+   "sites": 1741,
+   "median_unlisted": 0.1111111111111111,
+   "sites_with_unlisted": 0.7754164273406089,
+   "median_mismatch": 0.0694980694980695,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange C",
+   "sites": 1731,
+   "median_unlisted": 0.034482758620689655,
+   "sites_with_unlisted": 0.5742345465049105,
+   "median_mismatch": 0.07420494699646643,
+   "sellers_listed": "5,000–50,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange D",
+   "sites": 1699,
+   "median_unlisted": 0.3192982456140351,
+   "sites_with_unlisted": 0.8787522071806946,
+   "median_mismatch": 0.0,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange E",
+   "sites": 1677,
+   "median_unlisted": 0.125,
+   "sites_with_unlisted": 0.7209302325581395,
+   "median_mismatch": 0.07317073170731707,
+   "sellers_listed": "5,000–50,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange F",
+   "sites": 1655,
+   "median_unlisted": 0.5,
+   "sites_with_unlisted": 0.7758308157099698,
+   "median_mismatch": 0.0425531914893617,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange G",
+   "sites": 1620,
+   "median_unlisted": 0.1,
+   "sites_with_unlisted": 0.6314814814814815,
+   "median_mismatch": 0.0,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange H",
+   "sites": 1535,
+   "median_unlisted": 0.16666666666666666,
+   "sites_with_unlisted": 0.6833876221498372,
+   "median_mismatch": 0.0,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange I",
+   "sites": 1517,
+   "median_unlisted": 0.07142857142857142,
+   "sites_with_unlisted": 0.5741595253790376,
+   "median_mismatch": 0.16666666666666666,
+   "sellers_listed": "5,000–50,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange J",
+   "sites": 1503,
+   "median_unlisted": 0.0,
+   "sites_with_unlisted": 0.3479707252162342,
+   "median_mismatch": 0.05555555555555555,
+   "sellers_listed": "5,000–50,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange K",
+   "sites": 1494,
+   "median_unlisted": 0.14285714285714285,
+   "sites_with_unlisted": 0.6191432396251674,
+   "median_mismatch": 0.09090909090909091,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange L",
+   "sites": 1490,
+   "median_unlisted": 0.6666666666666666,
+   "sites_with_unlisted": 0.8617449664429531,
+   "median_mismatch": 0.0,
+   "sellers_listed": "Under 500",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange M",
+   "sites": 1473,
+   "median_unlisted": 0.07142857142857142,
+   "sites_with_unlisted": 0.5743380855397149,
+   "median_mismatch": 0.17777777777777778,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange N",
+   "sites": 1456,
+   "median_unlisted": 0.0425531914893617,
+   "sites_with_unlisted": 0.5206043956043956,
+   "median_mismatch": 0.19047619047619047,
+   "sellers_listed": "5,000–50,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange O",
+   "sites": 1449,
+   "median_unlisted": 0.21428571428571427,
+   "sites_with_unlisted": 0.7412008281573499,
+   "median_mismatch": 0.0,
+   "sellers_listed": "5,000–50,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange P",
+   "sites": 1445,
+   "median_unlisted": 0.16666666666666666,
+   "sites_with_unlisted": 0.6463667820069204,
+   "median_mismatch": 0.07692307692307693,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange Q",
+   "sites": 1414,
+   "median_unlisted": 0.0,
+   "sites_with_unlisted": 0.13083451202263083,
+   "median_mismatch": 0.0,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange R",
+   "sites": 1379,
+   "median_unlisted": 0.1111111111111111,
+   "sites_with_unlisted": 0.5707034082668601,
+   "median_mismatch": 0.0,
+   "sellers_listed": "500–5,000",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange S",
+   "sites": 1361,
+   "median_unlisted": 0.8,
+   "sites_with_unlisted": 0.7582659808963997,
+   "median_mismatch": 0.0,
+   "sellers_listed": "Under 500",
+   "sellers_json": "Read"
+  },
+  {
+   "exchange": "Exchange T",
+   "sites": 1355,
+   "median_unlisted": null,
+   "sites_with_unlisted": null,
+   "median_mismatch": null,
+   "sellers_listed": null,
+   "sellers_json": "Not available"
+  }
+ ],
+ "dead_exchanges": [
+  {
+   "exchange": "Unanswering exchange 1",
+   "sites": 919,
+   "share": 0.44013409961685823
+  },
+  {
+   "exchange": "Unanswering exchange 2",
+   "sites": 915,
+   "share": 0.4382183908045977
+  },
+  {
+   "exchange": "Unanswering exchange 3",
+   "sites": 898,
+   "share": 0.43007662835249044
+  },
+  {
+   "exchange": "Unanswering exchange 4",
+   "sites": 548,
+   "share": 0.2624521072796935
+  },
+  {
+   "exchange": "Unanswering exchange 5",
+   "sites": 456,
+   "share": 0.21839080459770116
+  },
+  {
+   "exchange": "Unanswering exchange 6",
+   "sites": 382,
+   "share": 0.18295019157088122
+  },
+  {
+   "exchange": "Unanswering exchange 7",
+   "sites": 370,
+   "share": 0.1772030651340996
+  },
+  {
+   "exchange": "Unanswering exchange 8",
+   "sites": 299,
+   "share": 0.14319923371647508
+  },
+  {
+   "exchange": "Unanswering exchange 9",
+   "sites": 276,
+   "share": 0.13218390804597702
+  },
+  {
+   "exchange": "Unanswering exchange 10",
+   "sites": 263,
+   "share": 0.12595785440613028
+  }
+ ],
+ "rank_bands": [
+  {
+   "band": "1–1,000",
+   "sites": 169,
+   "unlisted": 0.14804469273743018,
+   "verified": 0.68971477960242
+  },
+  {
+   "band": "1,001–2,500",
+   "sites": 299,
+   "unlisted": 0.17777085927770858,
+   "verified": 0.6693548387096774
+  },
+  {
+   "band": "2,501–5,000",
+   "sites": 425,
+   "unlisted": 0.17647058823529413,
+   "verified": 0.6599851521900519
+  },
+  {
+   "band": "5,001–7,500",
+   "sites": 598,
+   "unlisted": 0.17927349316137084,
+   "verified": 0.6602718345812268
+  },
+  {
+   "band": "7,501–10,000",
+   "sites": 597,
+   "unlisted": 0.2046783625730994,
+   "verified": 0.6390977443609023
+  }
+ ]
+}
