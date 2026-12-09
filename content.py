@@ -291,17 +291,14 @@ TOOLS: list[dict] = [
         "sample_status": "fail",
         "sample": "5 errors, 8 warnings in 8 ad requests to 5 SDKs. Start here: Brightpath Ads was sent bundle com.acme.puzzle.debug, while most requests in this capture say com.acme.puzzle. One of them is misconfigured.",
         "quickstart": [
-            "git clone https://github.com/mzayeem17/inapp-ad-debugger.git",
-            "cd inapp-ad-debugger",
-            "uv sync",
-            "uv run inapp-ad-debugger inspect demo:broken",
+            "uvx inapp-ad-debugger inspect demo:broken",
         ],
         "serve": "inapp-ad-debugger",
         "notes": [
             "Demo mode needs no credentials, no network and no device.",
             "Captures can hold personal data. Keep your own captures out of shared folders and version control.",
         ],
-        "pypi": False,
+        "pypi": True,
     },
     {
         "slug": "creative-safety-scanner",

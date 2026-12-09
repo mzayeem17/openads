@@ -392,9 +392,9 @@ def install() -> str:
 </section>
 
 <section class="section"><h2>2. Run a demo</h2>
-<p>Eight of the tools are on PyPI and run with one line, with nothing to clone:</p>
-{code([BY_SLUG[s]["quickstart"][0] for s in ("openads-gam", "openads-springserve", "openads-buyside", "vast-inspector", "adstxt-manager", "schain-validator", "creative-safety-scanner")])}
-<p>The in-app debugger and the Chrome extension are cloned from GitHub; their pages have the steps.</p>
+<p>Every Python tool is on PyPI and runs with one line, with nothing to clone:</p>
+{code([BY_SLUG[s]["quickstart"][0] for s in ("openads-gam", "openads-springserve", "openads-buyside", "vast-inspector", "adstxt-manager", "schain-validator", "inapp-ad-debugger", "creative-safety-scanner")])}
+<p>The Chrome extension is built from GitHub; <a href="tools/ad-debugger-extension.html">its page</a> has the steps.</p>
 <div class="table-scroll"><table class="finder">
 <thead><tr><th scope="col">Tool</th><th scope="col">How to get it</th><th scope="col">Works in Claude</th></tr></thead>
 <tbody>{rows}</tbody></table></div>
