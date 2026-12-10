@@ -1,0 +1,58 @@
+name: Claude client check
+
+# Starts every OpenAds MCP server from PyPI with the exact config the docs give Claude, then checks it two
+# ways: with the MCP SDK over stdio, and with the real Claude Code CLI. Runs nightly so a broken release
+# shows up within a day.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/mcp_client_check.py"
+      - "scripts/check_claude_run.py"
+      - "scripts/claude-mcp.json"
+      - ".github/workflows/client-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  stdio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Handshake, list tools and one demo call per server
+        run: uv run --no-project --with mcp==2.3.0 python scripts/mcp_client_check.py
+
+  claude-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+      - run: npm install -g @anthropic-ai/claude-code@2.1.337
+      - name: Claude Code connects to every server and sees its tools (no key needed)
+        env:
+          ANTHROPIC_API_KEY: ""
+        run: |
+          claude --bare -p "hi" --mcp-config scripts/claude-mcp.json --strict-mcp-config \
+            --output-format stream-json --verbose > connect.jsonl || true
+          uv run --no-project python scripts/check_claude_run.py connect.jsonl scripts/claude-mcp.json
+      - name: Claude answers a real question with the tools (only when the ANTHROPIC_API_KEY secret is set)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::notice::Skipped: add an ANTHROPIC_API_KEY repository secret to run this step."
+            exit 0
+          fi
+          claude --bare -p "Why did revenue drop yesterday? Use the openads-gam tools; they run in demo mode." \
+            --mcp-config scripts/claude-mcp.json --strict-mcp-config --allowedTools mcp__openads-gam \
+            --model claude-haiku-5-5 --max-budget-usd 0.50 \
+            --output-format stream-json --verbose > ask.jsonl
+          uv run --no-project python scripts/check_claude_run.py ask.jsonl scripts/claude-mcp.json \
+            --expect-call mcp__openads-gam__diagnose_revenue_drop
