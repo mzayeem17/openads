@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "openads-gam": { "command": "uvx", "args": ["openads-gam", "serve"] },
+    "openads-springserve": { "command": "uvx", "args": ["openads-springserve", "serve"] },
+    "openads-buyside": { "command": "uvx", "args": ["openads-buyside", "serve"] },
+    "adstxt-manager": { "command": "uvx", "args": ["adstxt-manager", "serve"] },
+    "schain-validator": { "command": "uvx", "args": ["schain-validator", "serve"] },
+    "inapp-ad-debugger": { "command": "uvx", "args": ["inapp-ad-debugger", "serve"] },
+    "creative-safety-scanner": {
+      "command": "uvx",
+      "args": ["--from", "creative-safety-scanner[render]", "creative-safety-scanner", "serve"]
+    }
+  }
+}
