@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northwind Sports: demo page with a clean ad setup</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+        color: #1b1f24;
+        background: #fff;
+      }
+      header {
+        padding: 12px 24px;
+        border-bottom: 1px solid #d8dee4;
+        display: flex;
+        gap: 16px;
+        align-items: baseline;
+      }
+      header b {
+        font-size: 20px;
+      }
+      header a {
+        color: #0b57d0;
+      }
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 16px 24px 120px;
+      }
+      .note {
+        background: #fff8c5;
+        border: 1px solid #d4a72c;
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 14px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 300px;
+        gap: 24px;
+      }
+      .slot {
+        margin: 16px auto;
+        text-align: center;
+      }
+      .sticky {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: #f6f8fa;
+        border-top: 1px solid #d8dee4;
+      }
+    </style>
+    <script src="page.js" data-scenario="healthy"></script>
+  </head>
+  <body>
+    <header>
+      <b>Northwind Sports</b> <span>demo page, everything on it is fictional</span>
+      <a href="index.html">see the broken page</a>
+    </header>
+    <div id="div-top" class="slot" style="min-height: 90px"></div>
+    <main>
+      <p class="note">
+        This page has a clean setup: space reserved for every slot, an auction that finishes before the ad
+        request, and full consent.
+      </p>
+      <h1>Weekend scores and standings</h1>
+      <div class="cols">
+        <article>
+          <p>
+            This is filler text for a fictional news story. It exists so the page has something to push around
+            when an ad slot changes size. None of the names, numbers or events on this page are real.
+          </p>
+          <p>
+            This is filler text for a fictional news story. It exists so the page has something to push around
+            when an ad slot changes size. None of the names, numbers or events on this page are real.
+          </p>
+          <p>
+            This is filler text for a fictional news story. It exists so the page has something to push around
+            when an ad slot changes size. None of the names, numbers or events on this page are real.
+          </p>
+          <p>
+            This is filler text for a fictional news story. It exists so the page has something to push around
+            when an ad slot changes size. None of the names, numbers or events on this page are real.
+          </p>
+          <p>
+            This is filler text for a fictional news story. It exists so the page has something to push around
+            when an ad slot changes size. None of the names, numbers or events on this page are real.
+          </p>
+          <p>
+            This is filler text for a fictional news story. It exists so the page has something to push around
+            when an ad slot changes size. None of the names, numbers or events on this page are real.
+          </p>
+        </article>
+        <aside><div id="div-mpu" class="slot" style="min-height: 250px"></div></aside>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "OpenAds Ad Debugger",
+  "short_name": "Ad Debugger",
+  "version": "0.0.0",
+  "description": "See every GPT slot, the Prebid auction, consent status and page impact on any page, then copy a clean debug report.",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting", "sidePanel"],
+  "action": {
+    "default_title": "Open the Ad Debugger for this tab",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "panel.html" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'" }
+}

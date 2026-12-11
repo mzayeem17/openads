@@ -1,0 +1,43 @@
+{
+  "name": "ad-debugger-extension",
+  "version": "0.1.0",
+  "description": "On-site ad debugger: a Chrome extension that lists every GPT slot, explains the Prebid auction, checks TCF / GPP consent and measures page impact, with a one-click debug report.",
+  "license": "MIT",
+  "author": "Mohttashim Zayeem Chekan",
+  "private": true,
+  "main": "dist/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "ad-debugger": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "e2e": "npm run build && node scripts/e2e.mjs",
+    "e2e:toolbar": "npm run build && node scripts/toolbar-e2e.mjs",
+    "demo": "node scripts/serve-demo.mjs",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/chrome": "0.3.10",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "happy-dom": "21.0.4",
+    "playwright": "1.65.2",
+    "prettier": "3.10.2",
+    "puppeteer": "26.1.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

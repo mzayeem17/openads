@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenAds Ad Debugger</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Ad Debugger</h1>
+      <div class="actions">
+        <button id="refresh" type="button" title="Read the page again">Refresh</button>
+        <button id="record" type="button" title="Reload the page and time every slot from the start">
+          Record from page load
+        </button>
+        <button id="copy" type="button" class="primary" title="Copy a Markdown report for a ticket or email">
+          Copy debug report
+        </button>
+        <button id="copy-json" type="button" title="Copy the raw snapshot and report as JSON">
+          Copy JSON
+        </button>
+        <button id="demo" type="button" title="Show a synthetic example with planted problems">
+          Demo data
+        </button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </header>
+    <p id="verdict" class="verdict" hidden></p>
+    <nav id="tabs" role="tablist" aria-label="Report sections"></nav>
+    <main id="content" role="tabpanel" tabindex="0"></main>
+    <footer>OpenAds by Zayeem · reads the page only, sends nothing anywhere</footer>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

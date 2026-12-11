@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.zip
+.e2e-profile/
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
