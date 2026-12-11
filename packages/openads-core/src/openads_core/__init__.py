@@ -1,0 +1,6 @@
+"""OpenAds core: the shared library behind OpenAds GAM and OpenAds SpringServe.
+
+OpenAds by Zayeem · MIT licence.
+"""
+
+__version__ = "0.1.2"
