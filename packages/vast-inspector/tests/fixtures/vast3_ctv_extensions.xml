@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VAST version="3.0">
+  <Ad id="contoso-3">
+    <InLine>
+      <AdSystem>Contoso Ad Server</AdSystem>
+      <AdTitle>Contoso Streaming — Season Promo 15s</AdTitle>
+      <Error><![CDATA[https://t.contoso.example/err?code=[ERRORCODE]]]></Error>
+      <Impression><![CDATA[https://t.contoso.example/imp]]></Impression>
+      <Creatives>
+        <Creative id="c3">
+          <Linear>
+            <Duration>00:00:15</Duration>
+            <TrackingEvents>
+              <Tracking event="start"><![CDATA[https://t.contoso.example/start]]></Tracking>
+              <Tracking event="firstQuartile"><![CDATA[https://t.contoso.example/q1]]></Tracking>
+              <Tracking event="midpoint"><![CDATA[https://t.contoso.example/mid]]></Tracking>
+              <Tracking event="thirdQuartile"><![CDATA[https://t.contoso.example/q3]]></Tracking>
+              <Tracking event="complete"><![CDATA[https://t.contoso.example/complete]]></Tracking>
+            </TrackingEvents>
+            <MediaFiles>
+              <MediaFile delivery="progressive" type="video/mp4" width="1920" height="1080" bitrate="6000"><![CDATA[https://cdn.contoso.example/promo-1080.mp4]]></MediaFile>
+            </MediaFiles>
+          </Linear>
+        </Creative>
+      </Creatives>
+      <Extensions>
+        <Extension type="UniversalAdId"><UniversalAdId idRegistry="ad-id.org">CONT0002000H</UniversalAdId></Extension>
+        <Extension type="Mezzanine"><Mezzanine delivery="progressive" type="video/mp4" width="1920" height="1080"><![CDATA[https://cdn.contoso.example/promo-master.mov]]></Mezzanine></Extension>
+      </Extensions>
+    </InLine>
+  </Ad>
+</VAST>

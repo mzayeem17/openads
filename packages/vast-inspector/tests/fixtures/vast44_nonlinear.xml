@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VAST version="4.4">
+  <Ad id="nw-44">
+    <InLine>
+      <AdSystem>Northwind Ads</AdSystem>
+      <AdTitle>Northwind Video — Overlay</AdTitle>
+      <AdServingId>nw-serve-001</AdServingId>
+      <Error><![CDATA[https://t.northwind.example/err?code=[ERRORCODE]]]></Error>
+      <Impression><![CDATA[https://t.northwind.example/imp]]></Impression>
+      <Creatives>
+        <Creative id="lin">
+          <UniversalAdId idRegistry="ad-id.org">NWVD0001000H</UniversalAdId>
+          <Linear>
+            <Duration>00:00:15</Duration>
+            <TrackingEvents>
+              <Tracking event="start"><![CDATA[https://t.northwind.example/start]]></Tracking>
+              <Tracking event="firstQuartile"><![CDATA[https://t.northwind.example/q1]]></Tracking>
+              <Tracking event="midpoint"><![CDATA[https://t.northwind.example/mid]]></Tracking>
+              <Tracking event="thirdQuartile"><![CDATA[https://t.northwind.example/q3]]></Tracking>
+              <Tracking event="complete"><![CDATA[https://t.northwind.example/complete]]></Tracking>
+            </TrackingEvents>
+            <MediaFiles>
+              <MediaFile delivery="progressive" type="video/mp4" width="1920" height="1080" bitrate="6000"><![CDATA[https://cdn.northwind.example/a.mp4]]></MediaFile>
+              <Mezzanine delivery="progressive" type="video/mp4" width="1920" height="1080"><![CDATA[https://cdn.northwind.example/a-master.mp4]]></Mezzanine>
+            </MediaFiles>
+          </Linear>
+        </Creative>
+        <Creative id="nl">
+          <UniversalAdId idRegistry="ad-id.org">NWVD0002000H</UniversalAdId>
+          <NonLinearAds>
+            <NonLinear width="1920" height="200" minSuggestedDuration="00:00:10">
+              <MediaFiles>
+                <MediaFile delivery="progressive" type="video/mp4" width="1920" height="200"><![CDATA[https://cdn.northwind.example/overlay.mp4]]></MediaFile>
+              </MediaFiles>
+            </NonLinear>
+          </NonLinearAds>
+        </Creative>
+        <Creative id="comp">
+          <CompanionAds>
+            <Companion width="300" height="250">
+              <StaticResource creativeType="image/png"><![CDATA[https://cdn.northwind.example/c.png]]></StaticResource>
+            </Companion>
+          </CompanionAds>
+        </Creative>
+      </Creatives>
+    </InLine>
+  </Ad>
+</VAST>

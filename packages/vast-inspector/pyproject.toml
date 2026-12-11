@@ -1,0 +1,75 @@
+[project]
+name = "vast-inspector"
+version = "0.1.2"
+description = "VAST / VMAP / CTV inspector: follows wrapper chains hop by hop, validates VAST 2.0–4.4, checks CTV and SSAI readiness, macros and trackers, and explains VAST error codes. CLI, Python API and MCP server."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Mohttashim Zayeem Chekan" }]
+requires-python = ">=3.11"
+keywords = ["vast", "vmap", "ctv", "ott", "ssai", "adops", "video-ads", "programmatic", "mcp"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Office/Business",
+]
+dependencies = [
+    "defusedxml==0.7.1",
+    "httpx==0.29.0",
+    "mcp==2.3.0",
+    "pydantic==2.14.4",
+    "typer==0.29.3",
+]
+
+[project.scripts]
+vast-inspector = "vast_inspector.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "vast_inspector"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # en dashes and × are intentional in messages and comments
+
+[tool.ruff.lint.per-file-ignores]
+"src/vast_inspector/errors.py" = ["E501"]  # prose table
+"tests/*" = ["E501"]  # inline XML fixtures
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["defusedxml", "defusedxml.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["vast_inspector.cli", "vast_inspector.server"]
+disallow_untyped_decorators = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: calls real third-party endpoints (public sample tags, SpringServe); skipped by default",
+]
+addopts = "-m 'not live'"
+
+[tool.coverage.run]
+source = ["vast_inspector"]
+branch = true
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+]
