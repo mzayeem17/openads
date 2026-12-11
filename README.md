@@ -42,4 +42,4 @@ The build uses the Python standard library only. The site uses system fonts, set
 
 ## License
 
-MIT. © Mohttashim Zayeem Chekan.
+MIT.
