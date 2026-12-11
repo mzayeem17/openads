@@ -1,0 +1,171 @@
+"""Build a correct ads.txt from a partner list: normalised, deduplicated, grouped, variables last."""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+from datetime import UTC, datetime
+
+from pydantic import BaseModel, Field
+
+from adstxt_manager.domains import is_domain, is_root
+from adstxt_manager.models import Finding
+from adstxt_manager.parse import ISO_COUNTRIES, parse_ads_txt
+from adstxt_manager.sellers import Sellers, tag_id
+from adstxt_manager.validate import validate
+
+
+class Partner(BaseModel):
+    domain: str
+    account_id: str
+    relationship: str
+    cert_id: str | None = None
+    partner: str | None = Field(default=None, description="Display name used to group lines with a comment")
+
+
+class Built(BaseModel):
+    verdict: str
+    text: str
+    lines: int
+    findings: list[Finding] = Field(default_factory=list)
+
+
+def read_partners(text: str) -> list[Partner]:
+    """CSV (domain, account_id, relationship[, cert_id][, partner]) with optional header, or a JSON list."""
+    stripped = text.strip()
+    if stripped.startswith("["):
+        return [Partner.model_validate(p) for p in json.loads(stripped)]
+    rows = [r for r in csv.reader(io.StringIO(text)) if r and r[0].strip() and not r[0].strip().startswith("#")]
+    if not rows:
+        return []
+    header = [c.strip().lower() for c in rows[0]]
+    if "domain" in header:
+        out = []
+        for r in rows[1:]:
+            rec = {header[i]: r[i].strip() for i in range(min(len(header), len(r)))}
+            out.append(
+                Partner(
+                    domain=rec.get("domain", ""),
+                    account_id=rec.get("account_id", rec.get("account", "")),
+                    relationship=rec.get("relationship", rec.get("type", "")),
+                    cert_id=rec.get("cert_id") or rec.get("tag_id") or None,
+                    partner=rec.get("partner") or rec.get("name") or None,
+                )
+            )
+        return out
+    return [
+        Partner(
+            domain=r[0].strip(),
+            account_id=r[1].strip() if len(r) > 1 else "",
+            relationship=r[2].strip() if len(r) > 2 else "",
+            cert_id=(r[3].strip() or None) if len(r) > 3 else None,
+            partner=(r[4].strip() or None) if len(r) > 4 else None,
+        )
+        for r in rows
+    ]
+
+
+def build_ads_txt(
+    partners: list[Partner],
+    *,
+    owner_domain: str | None = None,
+    manager_domains: list[str] | None = None,
+    contacts: list[str] | None = None,
+    subdomains: list[str] | None = None,
+    inventory_partners: list[str] | None = None,
+    kind: str = "ads.txt",
+    sellers: Sellers | None = None,
+    header: str | None = None,
+) -> Built:
+    """Return the file text and any problems found in the input. Invalid partner rows are left out and reported."""
+    problems: list[Finding] = []
+    clean: dict[tuple[str, str, str], Partner] = {}
+    for i, p in enumerate(partners, start=1):
+        dom = p.domain.strip().lower().removeprefix("https://").removeprefix("http://").split("/", 1)[0]
+        rel = p.relationship.strip().upper()
+        acc = p.account_id.strip()
+        where = f"partner row {i}"
+        if not is_domain(dom) or not acc or rel not in ("DIRECT", "RESELLER") or any(c.isspace() for c in acc):
+            problems.append(
+                Finding(
+                    severity="error",
+                    code="bad-partner-row",
+                    where=where,
+                    message=f"Skipped invalid row: {p.domain!r}, {p.account_id!r}, {p.relationship!r}.",
+                )
+            )
+            continue
+        key = (dom, acc, rel)
+        if key in clean:
+            continue
+        cert = (p.cert_id or "").strip() or None
+        if cert is None and sellers is not None:
+            info, _ = sellers.get(dom)
+            cert = tag_id(info)
+        clean[key] = Partner(domain=dom, account_id=acc, relationship=rel, cert_id=cert, partner=p.partner)
+    for dom, acc, _rel in list(clean):
+        if (dom, acc, "DIRECT") in clean and (dom, acc, "RESELLER") in clean:
+            problems.append(
+                Finding(
+                    severity="warning",
+                    code="conflicting-relationship",
+                    message=f"{dom}, {acc} is both DIRECT and RESELLER in the partner list; "
+                    "kept DIRECT. Check the account's seller_type.",
+                )
+            )
+            clean.pop((dom, acc, "RESELLER"), None)
+
+    groups: dict[str, list[Partner]] = {}
+    for p in sorted(
+        clean.values(),
+        key=lambda p: ((p.partner or p.domain).lower(), p.relationship != "DIRECT", p.domain, p.account_id),
+    ):
+        groups.setdefault(p.partner or p.domain, []).append(p)
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d")
+    out = [f"# {kind}" + (f" for {header}" if header else ""), f"# Generated by adstxt-manager on {stamp}.", ""]
+    for name, items in groups.items():
+        out.append(f"# {name}")
+        for p in items:
+            out.append(", ".join([p.domain, p.account_id, p.relationship, *([p.cert_id] if p.cert_id else [])]))
+        out.append("")
+    variables: list[str] = []
+    if owner_domain:
+        if not is_root(owner_domain):
+            problems.append(
+                Finding(
+                    severity="warning",
+                    code="ownerdomain-not-root",
+                    message=f"OWNERDOMAIN {owner_domain} is not a root domain.",
+                )
+            )
+        variables.append(f"OWNERDOMAIN={owner_domain.strip().lower()}")
+    for m in manager_domains or []:
+        parts = [x.strip() for x in m.split(",")]
+        if len(parts) > 1 and parts[1] and parts[1].upper() not in ISO_COUNTRIES:
+            problems.append(
+                Finding(
+                    severity="error",
+                    code="bad-managerdomain-country",
+                    message=f"{parts[1]!r} is not an ISO country code; left out.",
+                )
+            )
+            continue
+        variables.append("MANAGERDOMAIN=" + ", ".join([parts[0].lower(), *[p.upper() for p in parts[1:2] if p]]))
+    variables += [f"CONTACT={c.strip()}" for c in contacts or []]
+    if kind == "ads.txt":
+        variables += [f"SUBDOMAIN={s.strip().lower()}" for s in subdomains or []]
+    variables += [f"INVENTORYPARTNERDOMAIN={d.strip().lower()}" for d in inventory_partners or []]
+    if not clean:
+        out.append("placeholder.example.com, placeholder, DIRECT, placeholder")
+        out.append("")
+    out += variables
+    text = "\n".join(out).rstrip("\n") + "\n"
+    doc = parse_ads_txt(text, "app-ads.txt" if kind == "app-ads.txt" else "ads.txt")
+    problems += [f for f in doc.findings + validate(doc) if f.code not in ("no-direct",)]
+    n = len(doc.real_records)
+    errors = sum(1 for f in problems if f.severity == "error")
+    verdict = f"Built {n} line(s) from {len(partners)} partner row(s)" + (
+        f"; {errors} row(s) or value(s) had errors and were left out." if errors else "."
+    )
+    return Built(verdict=verdict, text=text, lines=n, findings=problems)
