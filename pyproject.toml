@@ -1,0 +1,4 @@
+# One environment for every Python package. The Chrome extension is an npm project.
+[tool.uv.workspace]
+members = ["packages/*"]
+exclude = ["packages/ad-debugger-extension"]

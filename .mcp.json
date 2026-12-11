@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "openads-gam": { "command": "uv", "args": ["run", "--all-packages", "openads-gam", "serve"] },
+    "openads-springserve": { "command": "uv", "args": ["run", "--all-packages", "openads-springserve", "serve"] },
+    "openads-buyside": { "command": "uv", "args": ["run", "--all-packages", "openads-buyside", "serve"] },
+    "vast-inspector": { "command": "uv", "args": ["run", "--all-packages", "vast-inspector", "serve"] },
+    "adstxt-manager": { "command": "uv", "args": ["run", "--all-packages", "adstxt-manager", "serve"] },
+    "schain-validator": { "command": "uv", "args": ["run", "--all-packages", "schain-validator", "serve"] },
+    "inapp-ad-debugger": { "command": "uv", "args": ["run", "--all-packages", "inapp-ad-debugger", "serve"] },
+    "creative-safety-scanner": { "command": "uv", "args": ["run", "--all-packages", "creative-safety-scanner", "serve"] }
+  }
+}

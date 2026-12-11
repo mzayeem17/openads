@@ -31,7 +31,7 @@ build-backend = "uv_build"
 module-name = "schain_validator"
 
 [tool.uv.sources]
-adstxt-manager = { git = "https://github.com/mzayeem17/adstxt-manager", tag = "v0.1.2" }
+adstxt-manager = { workspace = true }
 
 [tool.ruff]
 line-length = 120

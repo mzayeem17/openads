@@ -25,9 +25,9 @@ dependencies = [
 openads-buyside = "openads_buyside.cli:app"
 
 [tool.uv.sources]
-openads-core = { git = "https://github.com/mzayeem17/openads-core", tag = "v0.1.2" }
-adstxt-manager = { git = "https://github.com/mzayeem17/adstxt-manager", tag = "v0.1.2" }
-schain-validator = { git = "https://github.com/mzayeem17/schain-validator", tag = "v0.1.2" }
+openads-core = { workspace = true }
+adstxt-manager = { workspace = true }
+schain-validator = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
