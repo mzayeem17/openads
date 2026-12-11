@@ -90,7 +90,7 @@ def page(title: str, description: str, body: str, root: str, current: str, scrip
     </ul></nav>
   </div>
   <div class="wrap foot-base">
-    <p>© 2026 Mohttashim Zayeem Chekan. Open source under the MIT license.</p>
+    <p>Open source under the MIT license.</p>
     <p>Every tool example on this site is synthetic. The research uses public ads.txt and sellers.json files and names no company. No cookies, no tracking, nothing loaded from other servers.</p>
   </div>
 </footer>
