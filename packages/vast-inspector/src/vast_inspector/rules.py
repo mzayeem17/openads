@@ -67,7 +67,7 @@ LINEAR_EVENTS = {
     "impression",
 }
 
-_SKIP = re.compile(r"^(\d{1,2}:[0-5]\d:[0-5]\d(\.\d{1,3})?|\d{1,3}(\.\d+)?%)$")
+_SKIP = re.compile(r"^(\d{1,2}:[0-5]\d:[0-5]\d(\.\d{1,3})?|(100(\.0+)?|\d{1,2}(\.\d+)?)%)$")
 
 
 def vnum(version: str | None) -> tuple[int, int]:
@@ -84,7 +84,7 @@ def is_http_url(url: str | None) -> bool:
 
 
 def mime(mf: MediaFile) -> str:
-    return (mf.type or "").strip().lower()
+    return (mf.type or "").split(";")[0].strip().lower()  # without parameters such as codecs="…"
 
 
 def is_vpaid(mf: MediaFile) -> bool:
