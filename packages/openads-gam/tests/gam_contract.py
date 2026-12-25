@@ -25,6 +25,7 @@ GET networks/N
 GET networks/N/adUnits
 GET networks/N/adUnits/N
 GET networks/N/changeEvents
+GET networks/N/childPublishers
 GET networks/N/companies
 GET networks/N/companies/N
 GET networks/N/creatives
@@ -36,6 +37,7 @@ GET networks/N/lineItems
 GET networks/N/lineItems/N
 GET networks/N/lineItems/N/creatives
 GET networks/N/operations/reports/runs/N
+GET networks/N/mcmEarnings:fetch
 GET networks/N/orders
 GET networks/N/orders/N
 GET networks/N/pricingRules
@@ -121,6 +123,10 @@ def refused(report: dict[str, Any]) -> list[str]:
             "ACTIVE_VIEW_MEASURABLE_IMPRESSIONS",
             "ACTIVE_VIEW_VIEWABLE_IMPRESSIONS",
         }
+    if "TRAFFIC_SOURCE_NAME" in dims:  # tried live on 2026-12-26
+        no |= {"REVENUE", "AD_REQUESTS"}
+    navigator = report["reportType"] == "ADS_TRAFFIC_NAVIGATOR"
+    no |= {m for m in report["metrics"] if m.startswith("ATN_") != navigator}
     return [f"GAM refuses {m} by {sorted(dims)}" for m in report["metrics"] if m in no]
 
 

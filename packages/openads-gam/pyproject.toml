@@ -52,6 +52,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "tests/gam_contract.py" = ["E501"]
 "tests/gam_world.py" = ["E501"]
 "tests/test_cases.py" = ["E501"]
+"tests/test_invalid_traffic.py" = ["E501"]
+"tests/test_invalid_traffic_cases.py" = ["E501"]
 "tests/test_limits.py" = ["E501"]
 "tests/test_properties.py" = ["E501"]
 

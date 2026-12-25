@@ -8,11 +8,13 @@ from typing import Any
 
 from openads_core.connectors.base import ConnectorError
 from openads_core.model import EntityType, Platform
+from openads_core.reconcile.close import parse_month
 from openads_core.runtime import Runtime
 from openads_core.tools.adops import entity_detail
 from openads_core.tools.base import RANGE_WORDS, ToolSpec, previous_period, resolve_range
 
 from openads_gam import forecast as fc
+from openads_gam import invalid_traffic as ivt
 from openads_gam import qa, writes
 from openads_gam import refresh as rf
 from openads_gam import yield_analysis as ya
@@ -243,6 +245,26 @@ def build(rt: Runtime) -> list[ToolSpec]:
         s, e = resolve_range(rt, start_date, end_date)
         out = ya.pricing_rules_review(rt.one("gam"), s, e)
         return {"period": [s.isoformat(), e.isoformat()], **out}
+
+    def gam_invalid_traffic(month: str = "last_month", earlier_months: int = 3) -> dict[str, Any]:
+        """Invalid-traffic exposure: what Google deducted per child publisher (MCM networks), as a
+        share of earnings and against earlier months; publishers Google closed; sites that lean on
+        purchased traffic; and ad requests Google rejected. Shows where to look; it cannot say why
+        traffic was flagged or predict a deduction.
+
+        month: last_month (default), this_month or YYYY-MM.
+        earlier_months: months to compare the deductions with (0 to 12).
+        """
+        if not 0 <= earlier_months <= 12:
+            raise ConnectorError("earlier_months must be between 0 and 12")
+        word = month.strip().lower().replace(" ", "_")
+        if word in ("last_month", "this_month"):
+            first = resolve_range(rt, word, None)[0]
+        else:
+            first = date.fromisoformat(f"{parse_month(month)}-01")
+        if first > rt.yesterday():
+            raise ConnectorError(f"{first:%Y-%m} has no complete day yet")
+        return ivt.watch(rt.one("gam"), first, rt.yesterday(), earlier_months)
 
     def gam_qa_line_items(
         search: str | None = None, include_programmatic: bool = False, as_of: str = "yesterday"
@@ -598,6 +620,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
         ToolSpec("gam_unfilled_analysis", gam_unfilled_analysis, ("yield", "troubleshoot")),
         ToolSpec("gam_viewability", gam_viewability, ("yield",)),
         ToolSpec("gam_pricing_rules_review", gam_pricing_rules_review, ("yield", "troubleshoot")),
+        ToolSpec("gam_invalid_traffic", gam_invalid_traffic, ("yield", "troubleshoot", "adops")),
         ToolSpec("gam_qa_line_items", gam_qa_line_items, ("adops", "troubleshoot")),
         ToolSpec("gam_qa_against_io", gam_qa_against_io, ("adops",)),
         ToolSpec("gam_create_order", gam_create_order, ("adops",), write=True),

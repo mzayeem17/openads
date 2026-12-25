@@ -659,6 +659,7 @@ class GamLiveConnector(Connector):
         metrics: list[str],
         filters: list[dict[str, Any]],
         custom_key_ids: list[str] | None = None,
+        report_type: str = "HISTORICAL",
     ) -> dict[str, Any]:
         extra = {"customDimensionKeyIds": custom_key_ids} if custom_key_ids else {}
         return extra | {
@@ -666,7 +667,7 @@ class GamLiveConnector(Connector):
             "metrics": metrics,
             "filters": filters,
             "dateRange": {"fixed": {"startDate": _date(start), "endDate": _date(end)}},
-            "reportType": "HISTORICAL",
+            "reportType": report_type,
             "timeZoneSource": "PUBLISHER",
             "currencyCode": self.currency,
         }
@@ -834,6 +835,7 @@ class GamLiveConnector(Connector):
         metrics: list[str],
         filters: dict[str, list[str]] | None = None,
         interval: str = "day",
+        report_type: str = "HISTORICAL",
     ) -> dict[str, Any]:
         self._ensure_network()
         dims = list(dimensions)
@@ -842,11 +844,23 @@ class GamLiveConnector(Connector):
         if interval == "hour" and "HOUR" not in dims:
             dims.insert(1, "HOUR")
         flt = [self._filter(k, v) for k, v in (filters or {}).items()]
-        raw, cached = self._run(self._definition(start, end, dims, list(metrics), flt))
+        raw, cached = self._run(
+            self._definition(start, end, dims, list(metrics), flt, report_type=report_type)
+        )
         for r in raw:
             if "DATE" in r:
                 r["DATE"] = date_value(r["DATE"])
         return {"rows": raw, "timezone": self.timezone, "notes": [], "cached": cached}
+
+    # ------------------------------------------------------------------ MCM
+    def mcm_earnings(self, month: date) -> list[dict[str, Any]]:
+        """Earnings and deductions per child publisher for one month, as Google sends them."""
+        self._ensure_network()
+        params = {"month.year": month.year, "month.month": month.month, "month.day": 1}
+        return self._list("mcmEarnings:fetch", "mcmEarnings", params)
+
+    def child_publishers(self) -> list[dict[str, Any]]:
+        return self._list("childPublishers", "childPublishers")
 
     # ------------------------------------------------------------------ key-value reports
     def custom_key(self, key: str) -> dict[str, str]:

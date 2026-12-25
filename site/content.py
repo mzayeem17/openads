@@ -384,6 +384,7 @@ FINDER = [
     ("A campaign has to be checked against the IO before launch", "openads-gam", "gam_qa_against_io"),
     ("Our numbers do not match the partner's", "openads-gam", "reconcile_delivery"),
     ("The month has to be closed: who owes what, and what is missing", "openads-gam", "month_close"),
+    ("Google took money back for invalid traffic, or might", "openads-gam", "gam_invalid_traffic"),
     ("Someone wants to raise a floor", "openads-gam", "floor_simulate"),
     ("CTV pods are not filling, or a demand partner is timing out", "openads-springserve", "ss_demand_scorecard"),
     ("A video ad will not play, or returns a VAST error", "vast-inspector", "inspect"),
