@@ -72,8 +72,9 @@ disallow_untyped_decorators = false
 testpaths = ["tests"]
 markers = [
     "live: fetches a real public app-ads.txt; skipped by default",
+    "corpus: downloads public files to ~/.cache/openads-corpus; run with -m corpus",
 ]
-addopts = "-m 'not live'"
+addopts = "-m 'not live and not corpus'"
 
 [tool.coverage.run]
 source = ["inapp_ad_debugger"]
@@ -81,6 +82,7 @@ branch = true
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.179.0",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
