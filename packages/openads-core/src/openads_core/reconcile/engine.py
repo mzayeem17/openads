@@ -359,6 +359,8 @@ def reconcile(
             (cell.gap is not None and abs(cell.gap) > min(0.03, threshold))
             or len(daily_flags) >= 3
             or edge_flag
+            # Countries can be far apart both ways while the item's total agrees.
+            or len(flagged(rollup(el, ("country",)), threshold, min_impressions)) >= 2
         )
         changes = (
             p.side.changes(k.entity, p.start - timedelta(days=3), p.end)

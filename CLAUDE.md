@@ -67,7 +67,9 @@ A change to `openads-core` or `adstxt-manager` can break their dependents: run `
 
 `site/assets/adstxt-check.js` is a port of adstxt-manager's `parse.py` and `validate.py`. When those rules change, port the change and run `uv run --package adstxt-manager python scripts/make_expected.py` from `site/`.
 
-`client-check.yml` starts every MCP server **from PyPI**, not from this workspace, with `scripts/claude-mcp.json`. When a server or tool is added or renamed, update that file and `scripts/mcp_client_check.py`.
+`client-check.yml` starts every MCP server **from PyPI**, not from this workspace, with `scripts/claude-mcp.json`. When a server or tool is added or renamed, update that file and `scripts/mcp_client_check.py`, which calls every tool (`--local` checks this checkout instead of PyPI).
+
+`corpus.yml` runs `pytest -m corpus` weekly: the file checkers on real public files. `scripts/scorecard.py` turns the `test_cases.py` results into an accuracy score; cases added to a held-back set must be written before the tool runs on them.
 
 ## Releases
 

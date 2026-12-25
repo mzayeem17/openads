@@ -308,7 +308,9 @@ def _by_refresh(levels: dict[str, Agg]) -> dict[str, Any]:
     for lv in order:
         a = levels[lv]
         m = a.metrics(False)
-        ecpm_share = (m["ecpm"] / first_ecpm) if first_ecpm and m["ecpm"] is not None else None
+        ecpm_share = (
+            round(m["ecpm"] / first_ecpm, 4) if first_ecpm and m["ecpm"] is not None else None
+        )
         ok = (m["viewability"] is None or m["viewability"] >= CAP_VIEWABILITY) and (
             ecpm_share is None or ecpm_share >= CAP_ECPM_SHARE
         )

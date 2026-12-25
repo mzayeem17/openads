@@ -1,0 +1,33 @@
+name: Public files
+
+# Runs the file checkers on real public files (IAB and Google samples, Prebid, a sample of ads.txt files) every
+# week, so a change in the outside world shows up. The files are downloaded for the run and never committed.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/corpus.yml"
+      - "packages/*/tests/test_corpus.py"
+
+permissions:
+  contents: read
+
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [vast-inspector, adstxt-manager, schain-validator]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+      - run: sudo apt-get update -q && sudo apt-get install -qy libxml2-utils # xmllint, for the IAB schemas
+      - run: uv sync --locked --all-packages
+      - run: uv run pytest -m corpus -q
+        working-directory: packages/${{ matrix.package }}
