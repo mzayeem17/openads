@@ -31,6 +31,7 @@ ARGS = {
     "floor_test_review": {"change_date": TWO_WEEKS_AGO},
     "refresh_impact": {"report": "demo:refresh_test"},
     "gam_forecast": {"ad_units": "acme-news/desktop/leaderboard", "start_date": str(date.today()), "end_date": str(date.today() + timedelta(days=14))},
+    "gam_update_pricing_rule": {"pricing_rule": "pr-405", "prices": {"everything": 1.1}},
     "gam_qa_against_io": {"io": IO},
     **dict.fromkeys(["supply_path_audit", "dsp_pacing", "dsp_trends", "dsp_deal_check"], REPORT),
     "deal_debug": {"publisher_report": "demo"},

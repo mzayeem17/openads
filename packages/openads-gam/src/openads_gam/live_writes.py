@@ -12,6 +12,8 @@ What is supported:
   until the order is approved in GAM.
 * ``update``: end date, impression goal, rate, priority, frequency cap and delivery pace of line
   items, plus pause and resume.
+* ``update`` of a pricing rule: the CPM of prices it already has. Google replaces the whole price
+  list, so the rule is read again first and refused if anyone changed it since the dry run.
 * ``set_status``: pause or resume one line item.
 
 GAM applies each request as a unit, but a large change is several requests. If one fails part
@@ -35,6 +37,7 @@ BATCH = 100  # GAM's limit for batchCreate / batchUpdate requests
 
 # Non-GET routes a write-enabled connector may call. Everything else stays refused.
 WRITE_ROUTES = (
+    re.compile(r"^PATCH networks/\d+/pricingRules/\d+$"),
     re.compile(r"^POST networks/\d+/companies$"),
     re.compile(r"^POST networks/\d+/creatives$"),
     re.compile(r"^POST networks/\d+/orders:batchCreate$"),
@@ -455,6 +458,36 @@ class _Applier:
                         body={"lineItem": line, "creative": creative},
                     )
 
+    # -- pricing rules ----------------------------------------------------------------
+    def pricing_rule(
+        self, eid: str, prices: list[dict[str, Any]], expected: list[dict[str, Any]]
+    ) -> None:
+        name = f"{self.c.parent}/pricingRules/{_raw_id(eid)}"
+        raw = self.c._request("GET", name)
+        now = {
+            e["id"]: e for e in self.c._to_entity(EntityType.PRICING_RULE, raw).attributes["prices"]
+        }
+        if now != {e["id"]: e for e in expected} or raw.get("status") == "ARCHIVED":
+            raise ConnectorError(
+                f"{raw.get('displayName')} changed in GAM since the dry run, so nothing was "
+                "written. Run the dry run again to see its current prices."
+            )
+        wanted = {p["id"]: p for p in prices}
+        subrules = []
+        for sub in raw.get("pricingSubrules") or []:
+            sub = {k: v for k, v in sub.items() if k != "updateTime"}  # Google sets this one
+            new = wanted[str(sub.get("id") or "")]
+            if new != now[new["id"]]:
+                sub["cpmThreshold"] = to_money(new["cpm"]["amount"], new["cpm"]["currency"])
+            subrules.append(sub)
+        self.c._request(
+            "PATCH",
+            name,
+            params={"updateMask": "pricingSubrules"},
+            body={"name": name, "pricingSubrules": subrules},
+        )
+        self.done.append(FieldChange(field=f"prices of {eid}", before=expected, after=prices))
+
     # -- update -----------------------------------------------------------------------
     def update(self, updates: list[dict[str, Any]]) -> None:
         per_line: dict[str, dict[str, Any]] = {}
@@ -534,6 +567,9 @@ def apply(c: GamLiveConnector, action: WriteAction) -> WriteDiff:
     try:
         if action.kind == "create":
             ap.create([Entity.model_validate(x) for x in action.params.get("entities", [])])
+        elif action.kind == "update" and action.entity_id.startswith("pr-"):
+            u = action.params["updates"][0]
+            ap.pricing_rule(action.entity_id, u["value"], action.params["expected"])
         elif action.kind == "update":
             ap.update(list(action.params.get("updates") or []))
         elif action.kind == "set_status":

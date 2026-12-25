@@ -45,5 +45,6 @@ async def test_no_write_tools_when_writes_are_off(rt: Runtime, rt_readonly: Runt
         "gam_create_line_items",
         "gam_create_order",
         "gam_create_prebid_line_items",
+        "gam_update_pricing_rule",
         "pause_or_resume",
     }

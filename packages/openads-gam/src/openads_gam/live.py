@@ -47,6 +47,7 @@ from openads_core.model import (
 
 from openads_gam.auth import SCOPE_ADMANAGER
 from openads_gam.live_writes import PERCENT_GOAL_TYPES, WRITE_ROUTES
+from openads_gam.pricing import read_price
 from openads_gam.vocab import (
     DIM_TO_GAM,
     ID_TWIN,
@@ -188,9 +189,16 @@ def fixed_floor(subrules: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The floor every bid on a pricing rule must clear, or ``None`` if it has no fixed one.
 
     A subrule without a selector covers all bids; otherwise the lowest floor is the only price
-    that holds for every bid. Target and Google-optimized prices are not fixed floors.
+    that holds for every bid. A floor for chosen bidders holds for nobody else, so it is left
+    out. Target and Google-optimized prices are not fixed floors.
     """
-    floors = [s for s in subrules if s.get("cpmThresholdType") == "FLOOR" and s.get("cpmThreshold")]
+    floors = [
+        s
+        for s in subrules
+        if s.get("cpmThresholdType") == "FLOOR"
+        and s.get("cpmThreshold")
+        and not (s.get("candidateSelector") or {}).get("demandSelector")
+    ]
     floors = [s for s in floors if not s.get("candidateSelector")] or floors
     return min(
         (s["cpmThreshold"] for s in floors), key=lambda m: money(m, "")["amount"], default=None
@@ -258,6 +266,7 @@ class GamLiveConnector(Connector):
         self._lines: dict[str, tuple[float, Entity]] = {}
         self._keys: dict[str, tuple[float, dict[str, str]]] = {}
         self._countries: dict[str, str] | None = None
+        self._bidder_names: dict[str, str] | None = None
 
     @property
     def parent(self) -> str:
@@ -411,13 +420,11 @@ class GamLiveConnector(Connector):
                 "targeted_units": self._targeted_units(raw.get("targeting")),
                 **self._audience(raw.get("targeting") or {}),
                 "prices": [
-                    {
-                        "type": str(s.get("cpmThresholdType") or "").lower(),
-                        "cpm": money(s["cpmThreshold"], self.currency)
-                        if s.get("cpmThreshold")
-                        else None,
-                        "applies_to": s.get("candidateSelector") or "all",
-                    }
+                    read_price(
+                        s,
+                        money(s["cpmThreshold"], self.currency) if s.get("cpmThreshold") else None,
+                        self._bidders(subrules),
+                    )
                     for s in subrules
                 ],
             }
@@ -438,6 +445,15 @@ class GamLiveConnector(Connector):
             parent_id=parent,
             attributes=attrs,
         )
+
+    def _bidders(self, subrules: list[dict[str, Any]]) -> dict[str, str]:
+        """Bidder names by id, read once and only when a price names a bidder."""
+        if "/bidders/" not in json.dumps(subrules):
+            return {}
+        if self._bidder_names is None:
+            found = self._list("bidders", "bidders")
+            self._bidder_names = {last(b.get("name")): str(b.get("displayName")) for b in found}
+        return self._bidder_names
 
     def _targeted_units(self, targeting: dict[str, Any] | None) -> list[str]:
         inv = (targeting or {}).get("inventoryTargeting") or {}
@@ -952,7 +968,10 @@ class GamLiveConnector(Connector):
     def preview_write(self, action: WriteAction) -> WriteDiff:
         self._ensure_network()
         warn = (
-            "This changes a live GAM network. New orders and line items start as drafts; "
+            "This changes prices in a live GAM network: they apply to auctions as soon as it is "
+            "applied, and there is no draft."
+            if self.allow_writes and action.entity_id.startswith("pr-")
+            else "This changes a live GAM network. New orders and line items start as drafts; "
             "nothing serves until the order is approved in GAM."
             if self.allow_writes
             else "Writes are off for this connector: this diff shows what would change, but "

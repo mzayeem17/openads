@@ -1,7 +1,7 @@
 """Yield and demand analysis for GAM (OpenAds GAM module G4).
 
 Demand channels, demand-partner leaderboard, unfilled impressions, viewability and a review of
-Unified Pricing Rules. Every function reads reports through the connector, so demo and live
+pricing rules. Every function reads reports through the connector, so demo and live
 networks behave the same.
 """
 
@@ -24,6 +24,7 @@ from openads_core.model import (
 )
 from openads_core.tools.base import money, pct_change
 
+from openads_gam import pricing
 from openads_gam.live import below
 
 # GAM demand channels that bid in the auction (pricing rules apply to these).
@@ -40,6 +41,7 @@ NON_BIDDING_PARTNERS = ("Direct", "House")
 
 HIGH_TIMEOUT = 0.05
 LOW_VIEWABILITY = 0.5  # MRC display standard is 50 % of pixels for 1 s; most buyers want 70 %+
+MIN_BIDDER_IMPRESSIONS = 1_000
 LOW_FLOOR_RATIO = 0.5  # floor below half the clearing eCPM is leaving money on the table
 
 
@@ -342,9 +344,162 @@ def _overlap(a: Entity, b: Entity) -> bool:
     return True
 
 
+def _within_rule(rule: Entity, floors: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Prices that a higher price in the same rule always overrides."""
+    out = []
+    for p in floors:
+        lost = pricing.beaten(p, [o for o in floors if o is not p])
+        if not lost:
+            continue
+        part = "" if len(lost) == len(p["demand"]) else f" for {', '.join(lost)}"
+        out.append(
+            {
+                "issue": "price_never_applies",
+                "severity": "medium",
+                "pricing_rule_id": rule.id,
+                "price_id": p["id"],
+                "finding": f"{rule.name}: the {pricing.amount(p):.2f} floor for "
+                f"{p['applies_to']} has no effect{part}, because a higher price in the same rule "
+                "covers it.",
+                "fix": "Set the price for everything below the specific ones, or remove it.",
+            }
+        )
+    return out
+
+
+def _bidder_floors(
+    c: Connector,
+    start: date,
+    end: date,
+    rule: Entity,
+    floors: list[dict[str, Any]],
+    targets: list[str],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Each named bidder's floor beside what that bidder pays on the rule's ad units."""
+    named = [(p, t.split(": ", 1)[1]) for p in floors for t in p["demand"] if ": " in t]
+    if not named or not targets:
+        return {}, []
+    rows = _report(c, start, end, [Dimension.DEMAND_PARTNER], {Dimension.AD_UNIT: targets})
+    paid = {r.dimensions["demand_partner"].strip().lower(): r for r in rows}
+    table, findings = [], []
+    for p, bidder in named:
+        row = paid.get(bidder.strip().lower())
+        ecpm = row.ecpm if row and row.impressions >= MIN_BIDDER_IMPRESSIONS else None
+        floor = pricing.amount(p)
+        table.append(
+            {
+                "bidder": bidder,
+                "price_id": p["id"],
+                "floor": money(floor, c.currency),
+                "ecpm": None if ecpm is None else money(ecpm, c.currency),
+            }
+        )
+        if ecpm and floor >= ecpm * 0.9:
+            findings.append(
+                {
+                    "issue": "bidder_floor_tight",
+                    "severity": "medium",
+                    "pricing_rule_id": rule.id,
+                    "price_id": p["id"],
+                    "finding": f"{rule.name}: {bidder} pays {ecpm:.2f} on average against a floor "
+                    f"of {floor:.2f}, so the floor is probably turning its bids away.",
+                    "fix": "Lower this bidder's floor in steps and compare its revenue, or keep "
+                    "it if other demand fills those impressions at a better price.",
+                }
+            )
+    return {"by_bidder": table}, findings
+
+
+def _between_rules(
+    unit: str, uid: str, hits: list[tuple[Entity, list[dict[str, Any]]]]
+) -> list[dict[str, Any]]:
+    """One finding for an ad unit where a rule's prices lose to another rule's higher ones."""
+    hits = sorted(hits, key=lambda h: -max(map(pricing.amount, h[1])))
+    winners: dict[str, tuple[Entity, list[dict[str, Any]]]] = {}
+    losers: dict[str, tuple[Entity, list[dict[str, Any]]]] = {}
+    effect = []
+    for i, (rule, floors) in enumerate(hits):
+        beaten_by = [
+            (j, r, f)
+            for j, (r, f) in enumerate(hits)
+            if j != i and _overlap(r, rule) and any(pricing.beaten(p, f, tie=j < i) for p in floors)
+        ]
+        if not beaten_by:
+            continue
+        lost = [
+            [
+                t
+                for t in p["demand"]
+                if any(t in pricing.beaten(p, f, tie=j < i) for j, _, f in beaten_by)
+            ]
+            for p in floors
+        ]
+        whole = all(len(x) == len(p["demand"]) for x, p in zip(lost, floors, strict=True))
+        who = sorted({t for x in lost for t in x})
+        losers[rule.id] = (rule, floors)
+        winners |= {r.id: (r, f) for _, r, f in beaten_by}
+        effect.append(
+            f"{rule.id} has no effect there" + ("" if whole else f" for {', '.join(who)}")
+        )
+    if not losers:
+        return []
+    top = [r for r in winners if r not in losers] or list(winners)
+    shown = winners | losers
+    order = [h[0].id for h in hits if h[0].id in shown]
+    listed = ", ".join(
+        f"{r} ({' / '.join(f'{pricing.amount(p):.2f}' for p in shown[r][1])})" for r in order
+    )
+    return [
+        {
+            "issue": "overlapping_rules",
+            "severity": "medium",
+            "ad_unit": uid,
+            "pricing_rule_ids": order,
+            "finding": f"{unit} is targeted by {listed}; Ad Manager applies the higher price, so "
+            f"{', '.join(top)} wins and {'; '.join(effect)}.",
+            "fix": "Remove the unit from one rule so the intended floor is explicit.",
+        }
+    ]
+
+
+def _gaps(rules: list[Entity], units_of: dict[str, set[str]]) -> list[dict[str, Any]]:
+    """Rules that price chosen demand and leave the rest of it with no price anywhere."""
+    priced = {r.id: [p for p in pricing.prices_of(r.attributes) if not p["limits"]] for r in rules}
+    out = []
+    for rule in rules:
+        mine = rule.attributes.get("prices") or []  # the demo's plain floors say nothing here
+        if not mine or all(p["demand"] == [pricing.EVERYTHING] for p in mine):
+            continue
+        have = [t for p in priced[rule.id] for t in p["demand"]]
+        for other in rules:
+            wide = not (other.attributes.get("countries") or other.attributes.get("devices"))
+            everywhere = not other.attributes.get("targeted_units")
+            if (
+                other is not rule
+                and wide
+                and (everywhere or (units_of[rule.id] and units_of[rule.id] <= units_of[other.id]))
+            ):
+                have += [t for p in priced[other.id] for t in p["demand"]]
+        missing = [d for d in pricing.ALL_DEMAND if not pricing.covered(d, have)]
+        if missing:
+            out.append(
+                {
+                    "issue": "demand_without_price",
+                    "severity": "low",
+                    "pricing_rule_id": rule.id,
+                    "finding": f"{rule.name} sets no price for {', '.join(missing)}, and no other "
+                    "rule prices them on all of its inventory.",
+                    "fix": "Add a price for everything below the specific ones if that is not "
+                    "intended.",
+                }
+            )
+    return out
+
+
 def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]:
+    every = c.entities(EntityType.PRICING_RULE)
     # A paused or archived rule sets no price.
-    rules = [r for r in c.entities(EntityType.PRICING_RULE) if r.status == "active"]
+    rules = [r for r in every if r.status == "active"]
     units = {e.id: e for e in c.entities(EntityType.AD_UNIT)}
     unit_fill = {r.dimensions["ad_unit"]: r for r in _report(c, start, end, [Dimension.AD_UNIT])}
     name_of = {uid: u.name for uid, u in units.items()}
@@ -355,11 +510,22 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
     findings: list[dict[str, Any]] = []
     reviewed: list[dict[str, Any]] = []
     entry: dict[str, Any]
-    covering: dict[str, list[tuple[Entity, float]]] = {}
+    covering: dict[str, list[tuple[Entity, list[dict[str, Any]]]]] = {}
+    units_of: dict[str, set[str]] = {}
     targeted = {u for r in rules for u in r.attributes.get("targeted_units") or []}
     for rule in rules:
         a = rule.attributes
         targets = list(a.get("targeted_units") or [])
+        prices = pricing.prices_of(a)
+        floors = pricing.fixed(prices)
+        covered = {*targets, *below(list(units.values()), set(targets))}
+        units_of[rule.id] = covered
+        for u in covered & targeted if floors else ():
+            covering.setdefault(u, []).append((rule, floors))
+        findings += _within_rule(rule, floors)
+        by_bidder, tight = _bidder_floors(c, start, end, rule, floors, targets)
+        findings += tight
+        shown = [{k: v for k, v in p.items() if k not in ("demand", "limits")} for p in prices]
         fixed = (a.get("floor") or {}).get("amount")
         if fixed is None or not targets:
             entry = {
@@ -367,16 +533,15 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
                 "name": rule.name,
                 "floor": money(float(fixed), c.currency) if fixed is not None else None,
                 "targeted_units": targets,
-                "not_compared": "no fixed floor (target or Google-optimized price)"
+                "not_compared": "prices for chosen demand only, so no one floor holds for all"
+                if fixed is None and floors
+                else "no fixed floor (target or Google-optimized price)"
                 if fixed is None
                 else "the rule does not target ad units directly, so its clearing price is unknown",
             }
-            reviewed.append(entry | ({"prices": a["prices"]} if a.get("prices") else {}))
+            reviewed.append(entry | {"prices": shown, **by_bidder})
             continue
         floor = float(fixed)
-        covered = {*targets, *below(list(units.values()), set(targets))}
-        for u in covered & targeted:
-            covering.setdefault(u, []).append((rule, floor))
         channels = a.get("applies_to_channels") or ["all"]
         wanted = PROGRAMMATIC_CHANNELS if "all" in channels else tuple(channels)
         audience: dict[Dimension, list[str]] = {}
@@ -416,6 +581,8 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
             "floor_to_ecpm": _r(floor / clearing) if clearing else None,
             "fill_rate": _r(fill_in),
             "fill_rate_same_format_elsewhere": _r(fill_out),
+            "prices": shown,
+            **by_bidder,
         }
         reviewed.append(entry)
 
@@ -492,23 +659,20 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
                 )
 
     for uid, hits in sorted(covering.items(), key=lambda x: x[0]):
-        hits.sort(key=lambda h: -h[1])
-        top = hits[0][0]
-        hits = [hits[0], *(h for h in hits[1:] if _overlap(top, h[0]))]
-        if len(hits) > 1:
-            findings.append(
-                {
-                    "issue": "overlapping_rules",
-                    "severity": "medium",
-                    "ad_unit": uid,
-                    "pricing_rule_ids": [h[0].id for h in hits],
-                    "finding": f"{name_of.get(uid, uid)} is targeted by "
-                    + ", ".join(f"{r.id} ({f:.2f})" for r, f in hits)
-                    + f"; Ad Manager applies the higher price, so {top.id} wins and "
-                    f"{', '.join(h[0].id for h in hits[1:])} has no effect there.",
-                    "fix": "Remove the unit from one rule so the intended floor is explicit.",
-                }
-            )
+        findings += _between_rules(name_of.get(uid, uid), uid, hits)
+    findings += _gaps(rules, units_of)
+    in_use = sum(r.status != "archived" for r in every)
+    if in_use >= 0.9 * pricing.RULE_LIMIT:
+        findings.append(
+            {
+                "issue": "near_rule_limit",
+                "severity": "high" if in_use >= pricing.RULE_LIMIT else "medium",
+                "finding": f"{in_use} pricing rules of the {pricing.RULE_LIMIT} a network can "
+                "have.",
+                "fix": "Archive rules that no longer price anything, or merge rules into one "
+                "with several prices.",
+            }
+        )
 
     changed = {f["pricing_rule_id"] for f in findings if f["issue"] == "floor_change_cost_revenue"}
     findings = [
@@ -539,6 +703,7 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
         "notes": [
             "Clearing eCPM is the average programmatic eCPM on the rule's units for the channels "
             "it applies to; bid-level data (bids rejected by the floor) would sharpen this.",
-            "When rules overlap, Ad Manager applies the higher price.",
+            "When prices overlap, within a rule or between rules, Ad Manager applies the higher "
+            "one. Floors are compared after Google's revenue share.",
         ],
     }

@@ -19,8 +19,8 @@ from openads_gam import __version__, tools
 INSTRUCTIONS = """\
 OpenAds GAM answers Google Ad Manager ad-ops questions end to end: reporting, orders and line
 items, trafficking QA, pacing (under and over), delivery problems, yield by demand channel and
-demand partner, pricing rules, and revenue drops. Writes (creating or changing orders and line
-items) are always dry-run first and need the user's explicit approval.
+demand partner, pricing rules, and revenue drops. Writes (creating or changing orders and
+line items, or pricing-rule prices) are always dry-run first and need the user's explicit approval.
 """
 
 

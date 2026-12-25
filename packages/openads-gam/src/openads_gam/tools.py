@@ -236,9 +236,11 @@ def build(rt: Runtime) -> list[ToolSpec]:
     def gam_pricing_rules_review(
         start_date: str | None = None, end_date: str | None = None
     ) -> dict[str, Any]:
-        """Review Unified Pricing Rules: floor vs the clearing eCPM on their units, fill vs
-        similar units, overlapping rules, and what the last floor change did to fill, eCPM and
-        revenue per request.
+        """Review pricing rules, price by price: who each price applies to (everything, a demand
+        channel or one bidder), floor vs the clearing eCPM on their units and per named bidder,
+        fill vs similar units, overlaps (the higher price wins), prices that never apply, demand
+        left without a price, the 200-rule limit, and what the last floor change did to fill,
+        eCPM and revenue per request.
 
         start_date / end_date: {range_words}. Defaults to the last 7 days.
         """
@@ -407,6 +409,24 @@ def build(rt: Runtime) -> list[ToolSpec]:
             },
             dry_run,
             confirm_token,
+        )
+
+    def gam_update_pricing_rule(
+        pricing_rule: str,
+        prices: dict[str, float],
+        dry_run: bool = True,
+        confirm_token: str | None = None,
+    ) -> dict[str, Any]:
+        """Change the CPM of prices an existing pricing rule already has: for everything, a demand
+        channel or one bidder. It cannot add or remove prices, bidders or rules. WRITE — guarded.
+
+        pricing_rule: id (e.g. pr-405) or exact name; see gam_pricing_rules_review.
+        prices: new CPM by price, named by what it applies to or by its id, for example
+            {"everything": 1.20, "Open Bidding: Kestrel Exchange": 1.60}.
+        Always dry run first; apply only with the user's approval and the confirm_token.
+        """
+        return writes.update_pricing_rule(
+            rt.guard, rt.one("gam"), pricing_rule, prices, dry_run, confirm_token
         )
 
     def gam_report(
@@ -629,6 +649,9 @@ def build(rt: Runtime) -> list[ToolSpec]:
             "gam_create_prebid_line_items", gam_create_prebid_line_items, ("adops",), write=True
         ),
         ToolSpec("gam_bulk_update_line_items", gam_bulk_update_line_items, ("adops",), write=True),
+        ToolSpec(
+            "gam_update_pricing_rule", gam_update_pricing_rule, ("adops", "yield"), write=True
+        ),
         ToolSpec("get_line_item", get_line_item, ("adops", "troubleshoot")),
         ToolSpec("gam_pacing_report", gam_pacing_report, ("adops", "troubleshoot", "yield")),
         ToolSpec("gam_delivery_doctor", gam_delivery_doctor, ("troubleshoot", "adops")),

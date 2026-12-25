@@ -998,6 +998,8 @@ PLANTED: dict[str, dict[str, Any]] = {
     "low_viewability_unit": {"ad_unit": "au-1004", "viewability": 0.38},
     "weak_size_fill": {"size": "320x50", "relative_fill": 0.5},
     "upr_floor_above_clearing": {"pricing_rule": "pr-404", "site": "fabrikam-living"},
+    "bidder_floor_tight": {"pricing_rule": "pr-405", "bidder": "Kestrel Exchange"},
+    "price_never_applies": {"pricing_rule": "pr-405", "price_id": "2"},
     "upr_overlap": {"ad_unit": "au-2002", "pricing_rules": ["pr-403", "pr-404"]},
     "weak_open_bidding_partner": {"demand": "yg-9202", "timeout_rate": 0.09},
     "ss_rate_under_floor": {"supply_tag": "st-701", "demand_tag": "dt-8005", "floor": 10.0},
@@ -1470,6 +1472,36 @@ class DemoWorld:
                     },
                 )
             )
+        # A rule with a price per bidder: one is too tight, one can never apply.
+        self.entities[G].append(
+            Entity(
+                id="pr-405",
+                platform=G,
+                type=EntityType.PRICING_RULE,
+                name="Acme News – Bidder Floors",
+                attributes={
+                    "targeted_units": ["au-1001", "au-1002"],
+                    "floor": {"amount": 1.00, "currency": "USD"},
+                    "pricing_type": "FLOOR",
+                    "priority": 5,
+                    "prices": [
+                        {
+                            "id": pid,
+                            "type": "floor",
+                            "cpm": {"amount": cpm, "currency": "USD"},
+                            "applies_to": who,
+                            "demand": [who],
+                            "limits": "",
+                        }
+                        for pid, who, cpm in (
+                            ("1", "Open Bidding: Kestrel Exchange", 2.10),
+                            ("2", "SDK Bidding", 0.80),
+                            ("3", "everything", 1.00),
+                        )
+                    ],
+                },
+            )
+        )
         self.entities[S].append(
             Entity(
                 id="sr-901",

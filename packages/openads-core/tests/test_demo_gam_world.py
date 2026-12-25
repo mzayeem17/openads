@@ -158,7 +158,7 @@ def _window(gam: DemoConnector, days: int):  # type: ignore[no-untyped-def]
 
 def test_pricing_rules_and_yield_groups(gam: DemoConnector) -> None:
     rules = {e.id: e for e in gam.entities(EntityType.PRICING_RULE)}
-    assert set(rules) == {"pr-401", "pr-402", "pr-403", "pr-404"}
+    assert set(rules) == {"pr-401", "pr-402", "pr-403", "pr-404", "pr-405"}
     overlap = PLANTED["upr_overlap"]
     hits = [
         r
