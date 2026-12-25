@@ -26,11 +26,12 @@ def hostname(target: str) -> str:
 
 
 def is_domain(name: str) -> bool:
-    """RFC 1123 host name with at least two labels."""
+    """RFC 1123 host name with at least two labels. An IP address is not one: no top-level domain is a number."""
     n = name.strip().rstrip(".").lower()
     if not n or len(n) > 253 or "." not in n:
         return False
-    return all(_LABEL.match(label) for label in n.split("."))
+    labels = n.split(".")
+    return not labels[-1].isdigit() and all(_LABEL.match(label) for label in labels)
 
 
 def root_domain(host: str) -> str:

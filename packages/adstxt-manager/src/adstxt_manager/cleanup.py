@@ -10,11 +10,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from adstxt_manager.domains import is_domain
 from adstxt_manager.models import AdsTxt, LineCheck, SellersInfo
-from adstxt_manager.parse import _TYPOS, _VARIABLE
+from adstxt_manager.parse import _TAG_ID, _TYPOS, _VARIABLE, parse_ads_txt
 from adstxt_manager.sellers import tag_id
 
+_RELATIONSHIP = re.compile(r"^([^,]*,[^,]*,\s*)[^\s,;#]+")  # field #3 only: the same word may be in the domain
 Action = Literal["remove", "fix", "review"]
+_RANK = {"review": 0, "fix": 1, "remove": 2}
 
 
 class Suggestion(BaseModel):
@@ -70,12 +73,13 @@ def suggest_cleanup(
     sug: dict[int, Suggestion] = {}
 
     def add(s: Suggestion) -> None:
-        if s.line not in sug or (sug[s.line].action == "review" and s.action != "review"):
+        if s.line not in sug or _RANK[s.action] > _RANK[sug[s.line].action]:
             sug[s.line] = s
 
     valid_lines = {r.line for r in doc.records} | {v.line for v in doc.variables}
     variable_lines = {v.line for v in doc.variables}
     by_line = {r.line: r for r in doc.records}
+    keys: set[object] = {(r.key, r.relationship) for r in doc.records}
     tags = {s.exchange: t for s in (sellers or []) if (t := tag_id(s))}
     for f in doc.findings:
         if f.line is None:
@@ -111,7 +115,19 @@ def suggest_cleanup(
             continue
         raw = lines[f.line - 1] if f.line <= len(lines) else ""
         repaired = _try_fix(raw)
-        if repaired:
+        twin = repaired and _parse_line(repaired)
+        if twin and twin in keys:
+            add(
+                Suggestion(
+                    action="remove",
+                    line=f.line,
+                    code=f.code,
+                    before=raw,
+                    reason=f"{f.message} Once corrected it only repeats another line.",
+                )
+            )
+        elif repaired:
+            keys.add(twin)
             add(
                 Suggestion(
                     action="fix",
@@ -189,7 +205,7 @@ def suggest_cleanup(
                         line=c.line,
                         code="relationship-mismatch",
                         before=rec.raw,
-                        after=rec.raw.replace(rec.raw.split(",")[2].split("#")[0].strip(), want, 1),
+                        after=_RELATIONSHIP.sub(rf"\g<1>{want}", rec.raw, count=1),
                         reason=f"sellers.json lists this account as {c.seller_type}, so it should be {want}.",
                     )
                 )
@@ -286,6 +302,11 @@ def suggest_cleanup(
     )
 
 
+def _parse_line(line: str) -> object:
+    records = parse_ads_txt(line).records
+    return (records[0].key, records[0].relationship) if records else None
+
+
 def _try_fix(raw: str) -> str | None:
     """Normalise common mistakes: a URL in field #1, a typo in the relationship. None if not fixable."""
     body, sep, comment = raw.partition("#")
@@ -297,9 +318,9 @@ def _try_fix(raw: str) -> str | None:
     dom = re.sub(r"^[a-z]+://", "", fields[0], flags=re.I).split("/", 1)[0].lower()
     rel = fields[2].upper()
     rel = _TYPOS.get(rel, rel)
-    if rel not in ("DIRECT", "RESELLER") or not dom or " " in fields[1] or not fields[1]:
+    if rel not in ("DIRECT", "RESELLER") or not is_domain(dom) or not fields[1] or any(c.isspace() for c in fields[1]):
         return None
     if dom == fields[0] and rel == fields[2]:
         return None
-    out = ", ".join([dom, fields[1], rel, *fields[3:4]])
+    out = ", ".join([dom, fields[1], rel, *(c for c in fields[3:4] if _TAG_ID.match(c))])
     return out + (f" #{comment}" if sep else "")

@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from adstxt_manager.domains import root_domain
+
 Severity = Literal["error", "warning", "info"]
 SEVERITY_ORDER: dict[str, int] = {"error": 0, "warning": 1, "info": 2}
 Kind = Literal["ads.txt", "app-ads.txt"]
@@ -79,14 +81,14 @@ class AdsTxt(BaseModel):
     @property
     def owner_domain(self) -> str | None:
         owners = self.var("OWNERDOMAIN")
-        return owners[0].strip().lower() if owners else None
+        return root_domain(owners[0]) or None if owners else None  # files often say www.acme.com
 
     @property
     def manager_domains(self) -> list[tuple[str, str | None]]:
         out: list[tuple[str, str | None]] = []
         for v in self.var("MANAGERDOMAIN"):
             parts = [p.strip() for p in v.split(",")]
-            out.append((parts[0].lower(), parts[1].upper() if len(parts) > 1 and parts[1] else None))
+            out.append((root_domain(parts[0]), parts[1].upper() if len(parts) > 1 and parts[1] else None))
         return out
 
     @property

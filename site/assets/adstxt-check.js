@@ -62,6 +62,7 @@
   function isDomain(name) {
     var n = strip(name).replace(/\.+$/, "").toLowerCase();
     if (!n || n.length > 253 || n.indexOf(".") < 0) return false;
+    if (/(^|\.)\d+$/.test(n)) return false; // an IP address: no top-level domain is a number
     return n.split(".").every(function (l) { return LABEL.test(l) && l.charAt(l.length - 1) !== "-"; });
   }
 
