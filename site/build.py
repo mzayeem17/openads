@@ -656,7 +656,7 @@ def checker() -> str:
 <ul class="plain">
 <li>The file is read and checked by code on this page. It is not uploaded, stored or logged.</li>
 <li>The page's content security policy blocks every network connection, so it could not send the file even by mistake.</li>
-<li>No cookies, no analytics. The code is open source in <a href="https://github.com/mzayeem17/openads-core-v1/tree/main/site">the site's repository</a>.</li>
+<li>No cookies, no analytics. The code is open source in <a href="https://github.com/mzayeem17/openads/tree/main/site">the site's repository</a>.</li>
 </ul>
 </section>
 </div>

@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-OpenAds Core v1 puts every OpenAds ad ops tool in one repo. It is a **uv workspace**: one Python package per folder under `packages/`, all sharing one lockfile and one `.venv`. `packages/ad-debugger-extension` is the exception: it is a TypeScript Chrome extension (Manifest V3, npm) and is excluded from the workspace.
+This repo holds every OpenAds ad ops tool. It is a **uv workspace**: one Python package per folder under `packages/`, all sharing one lockfile and one `.venv`. `packages/ad-debugger-extension` is the exception: it is a TypeScript Chrome extension (Manifest V3, npm) and is excluded from the workspace.
 
-This is the only repo to change. Each package and `site/` were imported with full history from their own repos (`github.com/mzayeem17/<package>` and `mzayeem17/openads`), which are being retired: do not commit there.
+This is the only repo to change. Each package and `site/` were imported with full history from their own repos (`github.com/mzayeem17/<package>` and, for the site, the old website repo), which are being retired: do not commit there.
 
 ## Commands
 

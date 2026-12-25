@@ -7,7 +7,7 @@ Specs and libraries this tool is built against, checked on 2026-12-06.
 | sellers.json | **1.0** (July 2019; `version` must be "1.0") | https://github.com/InteractiveAdvertisingBureau/Supply-Chain-Validation/blob/main/sellers-json.md |
 | SupplyChain object | **1.0** (`ver` must be "1.0") | https://github.com/InteractiveAdvertisingBureau/openrtb/blob/main/supplychainobject.md |
 | OpenRTB | 2.6 (`source.schain`), 2.5 (`source.ext.schain`), ≤ 2.4 (`ext.schain`), 3.0 (`source.schain`) | https://github.com/InteractiveAdvertisingBureau/openrtb2.x |
-| ads.txt / app-ads.txt | 1.1 / 1.0, through `adstxt-manager` v0.1.0 | https://github.com/mzayeem17/openads-core-v1/tree/main/packages/adstxt-manager |
+| ads.txt / app-ads.txt | 1.1 / 1.0, through `adstxt-manager` v0.1.0 | https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager |
 | MCP Python SDK | `mcp` 2.3.0 (`MCPServer`) | https://github.com/modelcontextprotocol/python-sdk |
 
 ## Rules used (sellers.json 1.0)

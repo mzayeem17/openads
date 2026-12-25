@@ -12,7 +12,7 @@ What these tools were built against, checked on 2026-12-07. Re-check before addi
 | Google Ads API version | Field pages checked at v26; the GAQL here uses only fields present in v24 to v26. | same |
 | DV360 report columns | App/URL, Exchange, Inventory Source, Inventory Source ID (External), Inventory Source Type; metrics carry a currency suffix such as "(Adv Currency)", which the reader strips. | https://support.google.com/displayvideo/table/9046540 |
 | DV360 access | No self-serve or test account is known; the API only shows partners the signed-in user already has. So the DSP tools read exports, and an API connector is left for later. | Not confirmed against a documentation page; to be checked with one read-only API call before a connector is built |
-| ads.txt, sellers.json, schain | Parsed and checked by adstxt-manager v0.1.2 and schain-validator v0.1.2; the spec versions are in their research notes. | https://github.com/mzayeem17/openads-core-v1/tree/main/packages/adstxt-manager , https://github.com/mzayeem17/openads-core-v1/tree/main/packages/schain-validator |
+| ads.txt, sellers.json, schain | Parsed and checked by adstxt-manager v0.1.2 and schain-validator v0.1.2; the spec versions are in their research notes. | https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager , https://github.com/mzayeem17/openads/tree/main/packages/schain-validator |
 | MCP | Official Python SDK `mcp==2.3.0`, through openads-core v0.1.2. | https://github.com/modelcontextprotocol/python-sdk |
 
 Column names for The Trade Desk and Amazon DSP exports ("Supply Vendor", "Supply Vendor Publisher ID", "Private Contract", "Ad Group", "Order") are the commonly used ones and are matched as aliases. None was verified against a real seat or a current export.
