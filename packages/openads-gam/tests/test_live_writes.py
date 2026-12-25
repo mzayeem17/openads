@@ -434,7 +434,7 @@ def test_bulk_update(net: FakeNetwork, guard: WriteGuard) -> None:
         "deliveryRateType",
     }
     one = net.lines[0]
-    assert one["targetEndTime"].startswith("2027-02-07T23:59:00")
+    assert one["targetEndTime"].startswith("2027-02-06T23:59:00")
     assert one["goal"] == {"goalType": "LIFETIME", "unitType": "IMPRESSIONS", "units": "150000"}
     assert one["rate"]["units"] == "5" and one["rate"]["nanos"] == 500000000
     assert one["priority"] == 10 and one["status"] == "PAUSED"

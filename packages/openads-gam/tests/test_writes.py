@@ -196,9 +196,7 @@ def test_create_prebid_line_items(rt: Runtime) -> None:
     assert li.attributes["key_values"] == {"hb_pb_bluefinexchang": ["1.50"]}
     assert li.attributes["line_item_type"] == "PRICE_PRIORITY" and li.attributes["priority"] == 12
     puc = c.entity(li.attributes["creatives"][0])
-    assert puc is not None and "%%PATTERN:hb_adid_bluefinexchange_longname%%" in str(
-        puc.attributes["snippet"]
-    )
+    assert puc is not None and "%%PATTERN:hb_adid_bluefinexcha%%" in str(puc.attributes["snippet"])
     with pytest.raises(ConnectorError, match="already exists"):
         tool(rt, "gam_create_prebid_line_items")(
             ["au-1001"], ["300x250"], bidder="bluefinexchange_longname", granularity="dense"

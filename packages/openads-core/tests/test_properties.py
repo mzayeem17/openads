@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from typing import Any
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from test_cases import USUAL, partner_rows, plain, to_csv, verdicts
 
@@ -34,8 +34,10 @@ HEADERS = "Date,Line item ID,Device,Country,Impressions,Spend\n"
 @given(st.lists(amount, min_size=6, max_size=6))
 def test_bridge_always_adds_up(v: list[float]) -> None:
     b = revenue_bridge(Side(*v[:3]), Side(*v[3:]))
-    parts = b.requests_effect + b.fill_effect + b.ecpm_effect
-    assert parts == pytest.approx(v[5] - v[2], rel=1e-6, abs=1e-3)
+    parts = (b.requests_effect, b.fill_effect, b.ecpm_effect)
+    # Floats keep about 15 digits, so huge effects that cancel out leave a rounding error.
+    slack = 1e-3 + 1e-12 * max(map(abs, parts))
+    assert sum(parts) == pytest.approx(v[5] - v[2], rel=1e-6, abs=slack)
 
 
 @given(st.integers(0, 10**9), st.sampled_from([",", ".", " ", ""]))
@@ -78,6 +80,7 @@ def test_damaged_rows_are_refused_or_skipped(rows: list[list[str]]) -> None:
     assert len(table.rows) + table.skipped <= len(rows) + 1
 
 
+@example(";")
 @given(st.text(max_size=300))
 def test_any_text_is_a_clean_refusal(text: str) -> None:
     for read in (

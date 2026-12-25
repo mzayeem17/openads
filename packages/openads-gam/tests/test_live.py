@@ -282,6 +282,9 @@ class FakeGam:
             if page == "r2":
                 return httpx.Response(200, json={"rows": self.rows[1:]})
             return httpx.Response(200, json={"rows": self.rows[:1], "nextPageToken": "r2"})
+        if path == f"{NET}/geoTargets":
+            us = {"name": f"{NET}/geoTargets/2840", "regionCode": "US"}
+            return httpx.Response(200, json={"geoTargets": [us]})
         return httpx.Response(500, json={"error": {"message": f"unexpected {path}"}})
 
 
@@ -595,7 +598,7 @@ def test_report_flow_and_cache(gam: GamLiveConnector, fake: FakeGam) -> None:
     assert d["dateRange"]["fixed"]["startDate"] == {"year": 2026, "month": 12, "day": 4}
     flt = d["filters"][0]["fieldFilter"]
     assert flt["field"] == {"dimension": "DEVICE_CATEGORY_NAME"}
-    assert flt["values"] == [{"stringValue": "Smartphone"}]
+    assert flt["values"] == [{"stringValue": "Smartphone"}, {"stringValue": "Feature Phone"}]
     assert rep.cached is False
     n = len(fake.calls)
     again = gam.report(q(filters={D.DEVICE: ["mobile"]}))
@@ -657,7 +660,7 @@ def test_native_report(gam: GamLiveConnector, fake: FakeGam) -> None:
         date(2026, 12, 5),
         ["DEVICE_CATEGORY_NAME"],
         ["AD_REQUESTS", "IMPRESSIONS", "REVENUE", "CLICKS", "CTR", "AVERAGE_ECPM"],
-        {"LINE_ITEM_NAME": ["Contoso"]},
+        {"SITE": ["contoso.example"]},
         interval="day",
     )
     assert fake.created[0]["dimensions"] == ["DATE", "DEVICE_CATEGORY_NAME"]
@@ -714,9 +717,13 @@ def test_live_forecast_via_soap(gam: GamLiveConnector, fake: FakeGam) -> None:
     assert "<networkCode>1234</networkCode>" in fake.soap_body
     assert "getAvailabilityForecast" in fake.soap_body
     assert "<goalType>" in fake.soap_body
-    no = fc.forecast(gam, fc.ForecastRequest(**{**req.__dict__, "goal": 800_000}), date.today())
+    no = fc.forecast(
+        gam, fc.ForecastRequest(**{**req.__dict__, "goal": 800_000}), date(2026, 12, 5)
+    )
     assert no["verdict"].startswith("No") and no["shortfall"] == 400_000
-    risk = fc.forecast(gam, fc.ForecastRequest(**{**req.__dict__, "goal": 500_000}), date.today())
+    risk = fc.forecast(
+        gam, fc.ForecastRequest(**{**req.__dict__, "goal": 500_000}), date(2026, 12, 5)
+    )
     assert risk["verdict"].startswith("Only with risk")
 
 

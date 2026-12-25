@@ -431,9 +431,9 @@ def decimal_comma(counts: list[str], amounts: list[str]) -> bool:
 
 def read_partner_report(source: str) -> PartnerTable:
     text = load_text(source).lstrip("﻿")
-    if not text.strip():
-        raise ReportImportError("the report is empty")
     raw = csv_rows(text)
+    if not raw:  # nothing, or only blank cells such as ";"
+        raise ReportImportError("the report is empty")
     hi = _header_index(raw)
     headers = [h.strip() for h in raw[hi]]
     body = raw[hi + 1 :]

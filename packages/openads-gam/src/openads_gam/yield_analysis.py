@@ -13,8 +13,18 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from openads_core.connectors.base import Connector
-from openads_core.model import Dimension, EntityType, MetricRow, ReportQuery, sum_rows
+from openads_core.model import (
+    Dimension,
+    Entity,
+    EntityType,
+    MetricRow,
+    Money,
+    ReportQuery,
+    sum_rows,
+)
 from openads_core.tools.base import money, pct_change
+
+from openads_gam.live import below
 
 # GAM demand channels that bid in the auction (pricing rules apply to these).
 PROGRAMMATIC_CHANNELS = (
@@ -45,6 +55,10 @@ def _report(
     ).rows
 
 
+def _stopped(c: Connector, before: MetricRow) -> MetricRow:
+    return MetricRow(dimensions=before.dimensions, revenue=Money(amount=0.0, currency=c.currency))
+
+
 def _r(x: float | None, n: int = 4) -> float | None:
     return None if x is None else round(x, n)
 
@@ -67,6 +81,8 @@ def demand_channels(
         r.dimensions["demand_channel"]: r
         for r in _report(c, pstart, pend, [Dimension.DEMAND_CHANNEL])
     }
+    for name in prev.keys() - cur.keys():  # a channel that stopped has no row, which is the news
+        cur[name] = _stopped(c, prev[name])
     rev = sum(r.revenue.amount for r in cur.values())
     imps = sum(r.impressions for r in cur.values())
     prev_rev = sum(r.revenue.amount for r in prev.values())
@@ -133,6 +149,8 @@ def partner_leaderboard(
         (r.dimensions["demand_partner"], r.dimensions["demand_channel"]): r
         for r in _report(c, pstart, pend, dims, filters)
     }
+    seen = {(r.dimensions["demand_partner"], r.dimensions["demand_channel"]) for r in cur}
+    cur += [_stopped(c, r) for key, r in prev.items() if key not in seen]
     rows = [
         r
         for r in cur
@@ -219,11 +237,16 @@ def unfilled(
     network_fill = total.fill_rate or 0.0
     unfilled_total = total.unfilled_impressions or 0.0
     out: dict[str, Any] = {}
+    unknown: list[str] = []
     worst: list[tuple[int, str, str, dict[str, Any]]] = []
     for name in by:
         dim = UNFILLED_DIMS[name]
         rows: list[dict[str, Any]] = []
-        for r in _report(c, start, end, [dim], filters):
+        found = _report(c, start, end, [dim], filters)
+        if found and not any(r.requests for r in found):  # live GAM has none by ad size
+            unknown.append(f"GAM does not split ad requests by {name.replace('_', ' ')}.")
+            found = []
+        for r in found:
             u = r.unfilled_impressions or 0.0
             # Unfilled beyond what this slice would have at the network's fill rate.
             excess = u - r.requests * (1 - network_fill)
@@ -261,6 +284,7 @@ def unfilled(
             "overall fill rate; sorted by it, so the top row is where fill is worst, not just "
             "where traffic is biggest.",
             "Video and display fill very differently; pass format to compare like with like.",
+            *unknown,
         ],
     }
 
@@ -309,8 +333,18 @@ def viewability(c: Connector, start: date, end: date, threshold: float) -> dict[
 # --------------------------------------------------------------------------- pricing rules
 
 
+def _overlap(a: Entity, b: Entity) -> bool:
+    """Whether two rules can price the same impression, by country and device."""
+    for k in ("countries", "devices"):
+        x, y = set(a.attributes.get(k) or []), set(b.attributes.get(k) or [])
+        if x and y and not x & y:
+            return False
+    return True
+
+
 def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]:
-    rules = c.entities(EntityType.PRICING_RULE)
+    # A paused or archived rule sets no price.
+    rules = [r for r in c.entities(EntityType.PRICING_RULE) if r.status == "active"]
     units = {e.id: e for e in c.entities(EntityType.AD_UNIT)}
     unit_fill = {r.dimensions["ad_unit"]: r for r in _report(c, start, end, [Dimension.AD_UNIT])}
     name_of = {uid: u.name for uid, u in units.items()}
@@ -321,7 +355,8 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
     findings: list[dict[str, Any]] = []
     reviewed: list[dict[str, Any]] = []
     entry: dict[str, Any]
-    covering: dict[str, list[tuple[str, float]]] = {}
+    covering: dict[str, list[tuple[Entity, float]]] = {}
+    targeted = {u for r in rules for u in r.attributes.get("targeted_units") or []}
     for rule in rules:
         a = rule.attributes
         targets = list(a.get("targeted_units") or [])
@@ -339,24 +374,35 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
             reviewed.append(entry | ({"prices": a["prices"]} if a.get("prices") else {}))
             continue
         floor = float(fixed)
-        for u in targets:
-            covering.setdefault(u, []).append((rule.id, floor))
+        covered = {*targets, *below(list(units.values()), set(targets))}
+        for u in covered & targeted:
+            covering.setdefault(u, []).append((rule, floor))
         channels = a.get("applies_to_channels") or ["all"]
         wanted = PROGRAMMATIC_CHANNELS if "all" in channels else tuple(channels)
-        rows = _report(c, start, end, [Dimension.DEMAND_CHANNEL], {Dimension.AD_UNIT: targets})
+        audience: dict[Dimension, list[str]] = {}
+        if a.get("countries"):
+            audience[Dimension.COUNTRY] = a["countries"]
+        if a.get("devices"):
+            audience[Dimension.DEVICE] = a["devices"]
+        filt = {Dimension.AD_UNIT: targets, **audience}
+        rows = _report(c, start, end, [Dimension.DEMAND_CHANNEL], filt)
         prog = sum_rows(
             [r for r in rows if r.dimensions["demand_channel"] in wanted],
             {"rule": rule.id},
         )
         clearing = prog.ecpm
-        fmt = {units[u].attributes.get("format") for u in targets if u in units}
-        inside = [unit_fill[name_of[u]] for u in targets if name_of.get(u) in unit_fill]
+        fmt = {units[u].attributes.get("format") for u in covered if u in units}
+        fill = unit_fill
+        if audience:
+            by_unit = _report(c, start, end, [Dimension.AD_UNIT], audience)
+            fill = {r.dimensions["ad_unit"]: r for r in by_unit}
+        inside = [fill[name_of[u]] for u in covered if name_of.get(u) in fill]
         outside = [
             r
             for uid, u in units.items()
-            if uid not in targets
+            if uid not in covered
             and u.attributes.get("format") in fmt
-            and (r := unit_fill.get(u.name)) is not None
+            and (r := fill.get(u.name)) is not None
         ]
         fill_in = sum_rows(inside).fill_rate if inside else None
         fill_out = sum_rows(outside).fill_rate if outside else None
@@ -416,7 +462,6 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
             n = min((end - day).days, (day - (start - timedelta(days=30))).days, 14)
             if n < 3:
                 continue
-            filt = {Dimension.AD_UNIT: targets}
             before = sum_rows(
                 _report(c, day - timedelta(days=n), day - timedelta(days=1), [], filt)
             )
@@ -446,19 +491,21 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
                     }
                 )
 
-    for uid, hits in sorted(covering.items()):
+    for uid, hits in sorted(covering.items(), key=lambda x: x[0]):
+        hits.sort(key=lambda h: -h[1])
+        top = hits[0][0]
+        hits = [hits[0], *(h for h in hits[1:] if _overlap(top, h[0]))]
         if len(hits) > 1:
-            hits.sort(key=lambda h: -h[1])
             findings.append(
                 {
                     "issue": "overlapping_rules",
                     "severity": "medium",
                     "ad_unit": uid,
-                    "pricing_rule_ids": [h[0] for h in hits],
+                    "pricing_rule_ids": [h[0].id for h in hits],
                     "finding": f"{name_of.get(uid, uid)} is targeted by "
-                    + ", ".join(f"{rid} ({f:.2f})" for rid, f in hits)
-                    + f"; Ad Manager applies the higher price, so {hits[0][0]} wins and "
-                    f"{', '.join(h[0] for h in hits[1:])} has no effect there.",
+                    + ", ".join(f"{r.id} ({f:.2f})" for r, f in hits)
+                    + f"; Ad Manager applies the higher price, so {top.id} wins and "
+                    f"{', '.join(h[0].id for h in hits[1:])} has no effect there.",
                     "fix": "Remove the unit from one rule so the intended floor is explicit.",
                 }
             )

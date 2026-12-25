@@ -123,7 +123,9 @@ def build(rt: Runtime) -> list[ToolSpec]:
         at_risk = sum(p.to_dict().get("revenue_at_risk", {}).get("amount", 0.0) for p in paced)
         verdict = f"{len(paced)} paced line item(s) as of {day}: " + (", ".join(parts) or "none")
         if at_risk:
-            verdict += f". About {at_risk:,.0f} USD of booked revenue is at risk at current pace"
+            verdict += (
+                f". About {at_risk:,.0f} {c.currency} of booked revenue is at risk at current pace"
+            )
         return {
             "verdict": verdict + ".",
             "as_of": day.isoformat(),
@@ -148,7 +150,12 @@ def build(rt: Runtime) -> list[ToolSpec]:
         c = rt.one("gam")
         e = c.entity(line_item)
         if e is None:
-            e = next((m for m in c.entities(EntityType.LINE_ITEM, search=line_item)), None)
+            found = c.entities(EntityType.LINE_ITEM, search=line_item)
+            found = [x for x in found if x.name.lower() == line_item.lower()] or found
+            if len(found) > 1:
+                names = "; ".join(f"{x.name} ({x.id})" for x in found[:5])
+                raise ConnectorError(f"{len(found)} line items match {line_item!r}: {names}")
+            e = found[0] if found else None
         if e is None:
             raise ConnectorError(f"no GAM line item {line_item!r}")
         return diagnose(c, e, day)

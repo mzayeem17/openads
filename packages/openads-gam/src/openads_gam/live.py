@@ -24,12 +24,12 @@ import time
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 from openads_core.cache import RateLimiter, ReportCache
 from openads_core.connectors.base import Connector, ConnectorError, UnsupportedError
 from openads_core.model import (
-    DEMAND_DIMENSIONS,
     ChangeEvent,
     Dimension,
     Entity,
@@ -42,17 +42,18 @@ from openads_core.model import (
     ReportQuery,
     WriteAction,
     WriteDiff,
+    sum_rows,
 )
 
 from openads_gam.auth import SCOPE_ADMANAGER
-from openads_gam.live_writes import WRITE_ROUTES
+from openads_gam.live_writes import PERCENT_GOAL_TYPES, WRITE_ROUTES
 from openads_gam.vocab import (
-    DEMAND_METRICS,
     DIM_TO_GAM,
     ID_TWIN,
-    PARTNER_METRICS,
+    MONEY_METRICS,
     SUPPLY_METRICS,
     UNSUPPORTED,
+    metrics_for,
     report_value,
 )
 
@@ -102,6 +103,14 @@ CHANGE_TYPES = {
     "CUSTOM_KEY": EntityType.KEY_VALUE,
     "CUSTOM_VALUE": EntityType.KEY_VALUE,
 }
+# Google's ids for device categories, the same in every network.
+DEVICE_CATEGORIES = {
+    "30000": "desktop",
+    "30001": "mobile",
+    "30002": "tablet",
+    "30003": "mobile",  # feature phones
+    "30004": "ctv",
+}
 LINE_STATUS = {
     "DELIVERING": "active",
     "READY": "active",
@@ -128,11 +137,10 @@ NO_CLICK_URL = {
 CHANNEL_OF_TYPE = {"AD_EXCHANGE": "Ad Exchange", "ADSENSE": "AdSense"}
 DIRECT_TYPES = {"SPONSORSHIP", "STANDARD"}
 DEVICE_TO_GAM = {
-    "desktop": "Desktop",
-    "mobile": "Smartphone",
-    "smartphone": "Smartphone",
-    "tablet": "Tablet",
-    "ctv": "Connected TV",
+    "desktop": ["Desktop"],
+    "mobile": ["Smartphone", "Feature Phone"],
+    "tablet": ["Tablet"],
+    "ctv": ["Connected TV"],
 }
 DEVICE_FROM_GAM = {
     "desktop": "desktop",
@@ -189,6 +197,16 @@ def fixed_floor(subrules: list[dict[str, Any]]) -> dict[str, Any] | None:
     )
 
 
+def below(units: list[Entity], parents: set[str]) -> set[str]:
+    """Ids of every ad unit under ``parents``, at any depth."""
+    found: set[str] = set()
+    frontier = set(parents)
+    while frontier:
+        frontier = {u.id for u in units if u.parent_id in frontier} - found
+        found |= frontier
+    return found
+
+
 def date_value(v: Any) -> str:
     """GAM DATE values arrive as 20261205 (int) or a date object; return ISO."""
     if isinstance(v, dict) and "year" in v:
@@ -239,6 +257,7 @@ class GamLiveConnector(Connector):
         self._objects: dict[EntityType, tuple[float, list[Entity]]] = {}
         self._lines: dict[str, tuple[float, Entity]] = {}
         self._keys: dict[str, tuple[float, dict[str, str]]] = {}
+        self._countries: dict[str, str] | None = None
 
     @property
     def parent(self) -> str:
@@ -353,6 +372,7 @@ class GamLiveConnector(Connector):
                 ],
                 "format": "video" if video else "display",
                 "devices": [],
+                "has_children": bool(raw.get("hasChildren")),
             }
             if raw.get("parentAdUnit"):
                 parent = self._oid(et, last(raw["parentAdUnit"]))
@@ -389,6 +409,7 @@ class GamLiveConnector(Connector):
             attrs |= {
                 "floor": money(floor, self.currency) if floor else None,
                 "targeted_units": self._targeted_units(raw.get("targeting")),
+                **self._audience(raw.get("targeting") or {}),
                 "prices": [
                     {
                         "type": str(s.get("cpmThresholdType") or "").lower(),
@@ -426,6 +447,31 @@ class GamLiveConnector(Connector):
             if t.get("adUnit")
         ]
 
+    def _local(self, stamp: Any) -> str | None:
+        """GAM sends UTC times; flights are booked in days of the network's time zone."""
+        if not stamp:
+            return None
+        at = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+        return at.astimezone(ZoneInfo(self.timezone)).isoformat()
+
+    def _country(self, geo_id: str) -> str:
+        """The country code of a geo target id; a region or city stays an id."""
+        if self._countries is None:
+            found = self._list("geoTargets", "geoTargets", {"filter": 'type = "COUNTRY"'})
+            self._countries = {last(g.get("name")): str(g.get("regionCode")) for g in found}
+        return self._countries.get(geo_id, f"geo {geo_id}")
+
+    def _audience(self, targeting: dict[str, Any]) -> dict[str, list[str]]:
+        """Countries and devices a line item or pricing rule targets; empty means all."""
+        geo = [last(g) for g in (targeting.get("geoTargeting") or {}).get("targetedGeos") or []]
+        tech = (targeting.get("technologyTargeting") or {}).get("deviceCategoryTargeting") or {}
+        devices = [last(d) for d in tech.get("targetedCategories") or []]
+        return {
+            "geo_targets": geo,
+            "countries": [self._country(g) for g in geo],
+            "devices": sorted({DEVICE_CATEGORIES.get(d, f"device {d}") for d in devices}),
+        }
+
     def _to_line(self, raw: dict[str, Any]) -> Entity:
         rid = last(raw.get("name"))
         lt = str(raw.get("lineItemType") or "")
@@ -433,7 +479,6 @@ class GamLiveConnector(Connector):
         goal = raw.get("goal") or {}
         stats = raw.get("stats") or {}
         targeting = raw.get("targeting") or {}
-        geo = (targeting.get("geoTargeting") or {}).get("targetedGeos") or []
         caps = [
             f"{c.get('maxImpressions')} per {c.get('timeAmount') or 1} "
             f"{str(c.get('timeUnit', '')).lower()}"
@@ -457,22 +502,34 @@ class GamLiveConnector(Connector):
             if raw.get("dealInfo")
             else "remnant",
             "targeted_units": self._targeted_units(targeting),
-            "geo_targets": [last(g) for g in geo],
+            **self._audience(targeting),
             "rate": money(raw.get("rate"), self.currency) | {"type": raw.get("costType", "CPM")},
             "delivered_impressions": int(_num(stats.get("impressionsDelivered"))),
-            "start": raw.get("startTime"),
-            "end": raw.get("endTime") or raw.get("targetEndTime"),
+            "start": self._local(raw.get("startTime")),
+            # endTime also counts the extension days, which are not part of the booked flight.
+            "end": None
+            if raw.get("endTimeUnlimited")
+            else self._local(raw.get("targetEndTime") or raw.get("endTime")),
             "missing_creatives": bool(raw.get("missingCreatives")),
             "order_name": raw.get("orderDisplayName"),
         }
-        if goal.get("unitType") == "IMPRESSIONS" and goal.get("goalType") == "LIFETIME":
-            attrs["goal_impressions"] = int(_num(goal.get("units")))
+        units = int(_num(goal.get("units")))
+        if units > 0 and lt in PERCENT_GOAL_TYPES:
+            attrs["goal_percent"] = units
+        elif units > 0 and goal.get("unitType") == "IMPRESSIONS":
+            attrs["goal_impressions" if goal.get("goalType") == "LIFETIME" else "goal_daily"] = (
+                units
+            )
+        elif units > 0:  # clicks, viewable impressions, completed views, …
+            attrs[f"goal_{str(goal.get('unitType')).lower()}"] = units
         return Entity(
             id=self._oid(EntityType.LINE_ITEM, rid),
             platform=self.platform,
             type=EntityType.LINE_ITEM,
             name=str(raw.get("displayName") or rid),
-            status=LINE_STATUS.get(str(raw.get("status")), str(raw.get("status", "")).lower()),
+            status="archived"
+            if raw.get("archived")
+            else LINE_STATUS.get(str(raw.get("status")), str(raw.get("status", "")).lower()),
             parent_id=self._oid(EntityType.ORDER, last(raw.get("order"))),
             attributes=attrs,
         )
@@ -527,7 +584,11 @@ class GamLiveConnector(Connector):
             if "HTTP 404" in str(exc):
                 return None
             raise
-        return self._to_entity(et, raw)
+        out = self._to_entity(et, raw)
+        if et == EntityType.ORDER and out.attributes["advertiser_id"]:
+            company = self.entity(out.attributes["advertiser_id"])
+            out.attributes["advertiser"] = company.name if company else None
+        return out
 
     def _line_with_creatives(self, raw_id: str) -> Entity | None:
         hit = self._lines.get(raw_id)
@@ -681,26 +742,37 @@ class GamLiveConnector(Connector):
         self.cache.set(ckey, rows, ttl_seconds=900 if recent else 6 * 3600)
         return rows, False
 
+    def _with_children(self, units: list[str]) -> list[str]:
+        """Targeting a parent ad unit covers the units below it, but reports only list those."""
+        parents = {
+            u
+            for u in units
+            if (e := self.entity(u)) is not None
+            and e.type == EntityType.AD_UNIT
+            and e.attributes.get("has_children")
+        }
+        return (
+            sorted({*units, *below(self._load(EntityType.AD_UNIT), parents)}) if parents else units
+        )
+
     def report(self, query: ReportQuery) -> Report:
         self._ensure_network()
         dims: list[str] = []
         for d in query.dimensions:
             if d in UNSUPPORTED:
-                raise ConnectorError(f"GAM cannot report by {d.value!r}: {UNSUPPORTED[d]}")
+                raise UnsupportedError(f"GAM cannot report by {d.value!r}: {UNSUPPORTED[d]}")
             dims.append(DIM_TO_GAM[d])
         filters = []
         for d, vals in query.filters.items():
             if d not in DIM_TO_GAM:
                 raise ConnectorError(f"cannot filter GAM by {d.value!r}")
             if d == Dimension.DEVICE:
-                vals = [DEVICE_TO_GAM.get(v.lower(), v) for v in vals]
+                vals = [g for v in vals for g in DEVICE_TO_GAM.get(v.lower(), [v])]
+            if d == Dimension.AD_UNIT:
+                vals = self._with_children(vals)
             filters.append(self._filter(DIM_TO_GAM[d], vals))
         used = set(query.dimensions) | set(query.filters)
-        demand_level = bool(DEMAND_DIMENSIONS & used)
-        if Dimension.DEMAND_PARTNER in used:
-            metrics = PARTNER_METRICS
-        else:
-            metrics = DEMAND_METRICS if demand_level else SUPPLY_METRICS
+        metrics = metrics_for(used)
         definition = self._definition(query.start_date, query.end_date, dims, metrics, filters)
         raw, cached = self._run(definition)
         rows = []
@@ -720,19 +792,29 @@ class GamLiveConnector(Connector):
                     dimensions=dvals,
                     requests=_num(r.get("AD_REQUESTS", r.get("YIELD_GROUP_CALLOUTS"))),
                     impressions=_num(r.get("IMPRESSIONS")),
-                    revenue=Money(amount=_num(r.get("REVENUE")), currency=self.currency),
+                    revenue=Money(
+                        amount=sum(_num(r.get(m)) for m in metrics if m in MONEY_METRICS),
+                        currency=self.currency,
+                    ),
                     bids=_num(r.get("YIELD_GROUP_BIDS")),
                     clicks=_num(r.get("CLICKS")),
                     measurable_impressions=_num(r.get("ACTIVE_VIEW_MEASURABLE_IMPRESSIONS")),
                     viewable_impressions=_num(r.get("ACTIVE_VIEW_VIEWABLE_IMPRESSIONS")),
                 )
             )
+        if Dimension.DEVICE in query.dimensions:  # GAM lists feature phones apart from smartphones
+            same: dict[tuple[str, ...], list[MetricRow]] = {}
+            for row in rows:
+                same.setdefault(tuple(row.dimensions.values()), []).append(row)
+            rows = [sum_rows(g, g[0].dimensions) for g in same.values()]
         notes = []
-        if demand_level and Dimension.DEMAND_PARTNER not in used:
+        if not {"AD_REQUESTS", "YIELD_GROUP_CALLOUTS"} & set(metrics):
             notes.append(
-                "GAM does not split ad requests by line item, order or advertiser, so fill rate "
-                "is not available at this level."
+                "GAM does not split ad requests by line item, order, advertiser, ad size or hour, "
+                "so fill rate is not available at this level."
             )
+        if Dimension.HOUR in used:
+            notes.append("Hourly revenue leaves out cost-per-day bookings.")
         return Report(
             platform=self.platform,
             account_id=self.account_id,

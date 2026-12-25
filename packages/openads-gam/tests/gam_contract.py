@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from typing import Any
 import httpx
 
 DATA = Path(__file__).parent / "data" / "admanager_v1.json"
+SOAP = Path(__file__).parent / "data" / "forecast_v202608.json"
+WSDL = "https://ads.google.com/apis/ads/publisher/v202608/ForecastService?wsdl"
 URL = "https://admanager.googleapis.com/$discovery/rest?version=v1"
 KEEP = ("type", "format", "enum", "readOnly", "$ref", "items", "additionalProperties")
 METHODS = """
@@ -95,6 +98,32 @@ def problems(schema: dict[str, Any], value: Any, at: str, sent: bool) -> list[st
     return []
 
 
+PER_LINE = {"LINE_ITEM_NAME", "LINE_ITEM_ID", "ORDER_NAME", "ORDER_ID", "ADVERTISER_NAME", "ADVERTISER_ID",
+            "RENDERED_CREATIVE_SIZE"}  # fmt: skip
+
+
+def refused(report: dict[str, Any]) -> list[str]:
+    """Metrics GAM answers with HTTP 400 next to these dimensions. The API definition does not say so;
+    each pair was tried on a live test network on 2026-12-25."""
+    dims = {
+        *report["dimensions"],
+        *(f["fieldFilter"]["field"]["dimension"] for f in report["filters"]),
+    }
+    no = set()
+    if dims & PER_LINE or "YIELD_GROUP_BUYER_NAME" in dims:
+        no |= {"AD_REQUESTS"}
+    if dims & (PER_LINE | {"SITE"}):
+        no |= {"YIELD_GROUP_CALLOUTS", "YIELD_GROUP_BIDS"}
+    if "HOUR" in dims:
+        no |= {
+            "AD_REQUESTS",
+            "REVENUE",
+            "ACTIVE_VIEW_MEASURABLE_IMPRESSIONS",
+            "ACTIVE_VIEW_VIEWABLE_IMPRESSIONS",
+        }
+    return [f"GAM refuses {m} by {sorted(dims)}" for m in report["metrics"] if m in no]
+
+
 def check(request: httpx.Request, response: httpx.Response) -> httpx.Response:
     """Fail the test if a call or its fake answer does not fit the API definition."""
     if request.url.host != "admanager.googleapis.com":  # forecasts use the older SOAP API
@@ -107,11 +136,73 @@ def check(request: httpx.Request, response: httpx.Response) -> httpx.Response:
     if request.content:
         assert method["request"], f"{key} takes no body"
         ref = {"$ref": method["request"]}
-        bad += problems(ref, json.loads(request.content), "request", sent=True)
+        body = json.loads(request.content)
+        bad += problems(ref, body, "request", sent=True)
+        if response.status_code == 200 and "reportDefinition" in body:
+            bad += refused(body["reportDefinition"])
     if response.status_code == 200:
         bad += problems({"$ref": method["response"]}, response.json(), "response", sent=False)
     assert not bad, f"{key} does not match Google's API:\n" + "\n".join(bad)
     return response
+
+
+def soap_problems(node: ET.Element, kind: str, at: str) -> list[str]:
+    """The older SOAP API also insists on the order of the fields."""
+    spec = json.loads(SOAP.read_text())
+    if kind in spec["enums"]:
+        ok = node.text in spec["enums"][kind]
+        return [] if ok else [f"{at}: {node.text!r} is not one of Google's values"]
+    if kind not in spec["types"]:
+        good = {"int": r"-?\d+", "long": r"-?\d+", "boolean": "true|false"}.get(kind, r"[\s\S]*")
+        return [] if re.fullmatch(good, node.text or "") else [f"{at}: {node.text!r} is no {kind}"]
+    fields = spec["types"][kind]
+    names, out, last = [f[0] for f in fields], [], 0
+    for child in node:
+        tag = child.tag.rsplit("}", 1)[-1]
+        if tag not in names:
+            out.append(f"{at}.{tag}: no such field")
+            continue
+        if names.index(tag) < last:
+            out.append(f"{at}.{tag}: out of order")
+        last = names.index(tag)
+        out += soap_problems(child, fields[last][1], f"{at}.{tag}")
+    return out
+
+
+def check_soap(xml: str) -> None:
+    call = ET.fromstring(xml)[-1][0]
+    bad = soap_problems(call, call.tag.rsplit("}", 1)[-1], "request")
+    assert not bad, "the forecast request does not match Google's API:\n" + "\n".join(bad)
+
+
+def cut_down_soap(wsdl: str) -> dict[str, Any]:
+    x = "{http://www.w3.org/2001/XMLSchema}"
+    root = ET.fromstring(wsdl)
+    enums = {
+        t.get("name"): [e.get("value") for e in t.iter(f"{x}enumeration")]
+        for t in root.iter(f"{x}simpleType")
+    }
+    calls = ("getAvailabilityForecast", "getAvailabilityForecastById")
+    nodes = {t.get("name"): t for t in root.iter(f"{x}complexType") if t.get("name")}
+    nodes |= {e.get("name"): e for e in root.iter(f"{x}element") if e.get("name") in calls}
+
+    def fields(name: str) -> list[list[str]]:
+        base = next(iter(nodes[name].iter(f"{x}extension")), None)
+        own = [
+            [str(e.get("name")), str(e.get("type")).rsplit(":", 1)[-1]]
+            for e in nodes[name].iter(f"{x}element")
+            if e.get("type")
+        ]
+        return (fields(str(base.get("base")).rsplit(":", 1)[-1]) if base is not None else []) + own
+
+    types: dict[str, Any] = {}
+    todo = list(calls)
+    while todo:
+        if (name := todo.pop()) in nodes and name not in types:
+            types[name] = fields(name)
+            todo += [t for _, t in types[name]]
+    used = {t for f in types.values() for _, t in f}
+    return {"types": types, "enums": {k: v for k, v in enums.items() if k in used}}
 
 
 def cut_down(doc: dict[str, Any]) -> dict[str, Any]:
@@ -156,4 +247,7 @@ def cut_down(doc: dict[str, Any]) -> dict[str, Any]:
 if __name__ == "__main__":
     fresh = cut_down(httpx.get(URL, timeout=60).raise_for_status().json())
     DATA.write_text(json.dumps(fresh, indent=1) + "\n")
+    SOAP.write_text(
+        json.dumps(cut_down_soap(httpx.get(WSDL, timeout=60).text), separators=(",", ":")) + "\n"
+    )
     print(f"revision {fresh['revision']}: {len(fresh['schemas'])} schemas")
