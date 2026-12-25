@@ -1825,6 +1825,564 @@ def i_weekly_review_partner_back_from_nothing() -> Pair:
     return (row["revenue_last_week"]["amount"], row["revenue_change"], row["flags"]), (0, None, [])
 
 
+# a third set, written before any of it ran, to have enough cases for the score
+
+
+@held
+def j_drop_format() -> Pair:
+    u = next(u for u in plain(301).units if u["format"] == "display")
+    a = Account(301, [Drop({"ad_unit": u["name"], "device": "mobile"}, hour=8, fill=0.05)])
+    got = diagnose(a)["where"]
+    return (got.get("ad_unit") or got.get("site"), got.get("device")), (
+        u["name"] if "ad_unit" in got else u["site"], "mobile")  # fmt: skip
+
+
+@held
+def j_drop_two_days_ago_still_going() -> Pair:
+    where = {"demand_partner": plain(302).partners[3]}
+    return diagnose(Account(302, [Drop(where, day=-2, fill=0.1)])), truth(where, day=-2, hour=0, cause=None)  # fmt: skip
+
+
+@held
+def j_drop_country_on_one_partner() -> Pair:
+    where = {"demand_partner": plain(303).partners[0], "country": "DE"}
+    a = Account(303, [Drop(where, hour=6, fill=0.0)]).change("li-7001", 0, 5, 50)
+    return diagnose(a), truth(where, hour=6, cause="li-7001")
+
+
+@held
+def j_drop_in_japan() -> Pair:
+    where = {"site": plain(304).sites[2]}
+    a = Account(304, [Drop(where, hour=11, requests=0.1)], timezone="Asia/Tokyo", currency="JPY")
+    return diagnose(a), truth(where, hour=11, driver="requests", cause=None)
+
+
+@held
+def j_drop_later_change_is_not_blamed() -> Pair:
+    where = {"demand_partner": plain(305).partners[1]}
+    a = Account(305, [Drop(where, hour=9, fill=0.1)]).change("li-7101", 0, 15)
+    return diagnose(a), truth(where, hour=9, cause=None)
+
+
+@held
+def j_drop_on_a_chosen_date() -> Pair:
+    where = {"demand_partner": plain(306).partners[2]}
+    a = Account(306, [Drop(where, day=-5, fill=0.1, until=-5)])
+    return diagnose(a, day="2026-11-13"), truth(where, day=-5, cause=None)
+
+
+@held
+def j_no_drop_is_said() -> Pair:
+    return [call("diagnose_revenue_drop", plain(s))["is_anomaly"] for s in (307, 308)], [
+        False,
+        False,
+    ]
+
+
+@held
+def j_drop_everywhere_blames_no_part() -> Pair:
+    r = diagnose(Account(309, [Drop({}, ecpm=0.4)]))
+    return (r["where"], r["driver"], r["day"]), ({}, "ecpm", END.isoformat())
+
+
+@held
+def j_anomaly_site_requests_up() -> Pair:
+    s = plain(310).sites[0]
+    return flags(Account(310, [Drop({"site": s}, requests=2.5)]), dimension="site"), {
+        (s, "revenue", "up"), (s, "requests", "up")}  # fmt: skip
+
+
+@held
+def j_anomaly_device_ecpm() -> Pair:
+    a = Account(311, [Drop({"device": "desktop"}, ecpm=0.4)])
+    return flags(a, dimension="device"), {
+        ("desktop", "revenue", "down"),
+        ("desktop", "ecpm", "down"),
+    }
+
+
+@held
+def j_anomaly_none_by_country() -> Pair:
+    return flags(plain(312), dimension="country"), set()
+
+
+@held
+def j_totals_by_country() -> Pair:
+    a = plain(313)
+    r = call("run_report", a, start_date="last_7_days", dimensions=["country"], sort_by="revenue")
+    got = {x["country"]: x["revenue"]["amount"] for x in r["rows"]}
+    return got, {c: near(a.total("revenue", -6, country=c)) for c in COUNTRIES}
+
+
+@held
+def j_totals_filtered_to_one_partner() -> Pair:
+    a = plain(314)
+    p = a.partners[1]
+    r = call(
+        "run_report",
+        a,
+        start_date="yesterday",
+        dimensions=["site"],
+        filters={"demand_partner": [p]},
+    )
+    got = {x["site"]: x["impressions"] for x in r["rows"]}
+    return got, {
+        s: near(a.total("impressions", demand_partner=p, site=s), places=1) for s in a.sites
+    }
+
+
+@held
+def j_totals_month_to_date() -> Pair:
+    a = plain(315)
+    r = call("revenue_summary", a, start_date="this_month")["by_platform"][0]
+    return r["current"]["revenue"]["amount"], near(a.total("revenue", -17))
+
+
+@held
+def j_bridge_adds_up_by_site() -> Pair:
+    a = Account(316, [Drop({"site": plain(316).sites[0]}, day=-6, ecpm=0.5)])
+    b = call("revenue_bridge", a, start_date="last_7_days", by="site")["bridges"][0]["total"]
+    effects = [b[k]["amount"] for k in ("requests_effect", "fill_effect", "ecpm_effect")]
+    return (sum(effects), b["main_driver"]), (
+        near(a.total("revenue", -6) - a.total("revenue", -13, -7), places=0.05), "ecpm")  # fmt: skip
+
+
+@held
+def j_changes_of_one_line() -> Pair:
+    a = Account(317).change("li-7001", -1, 10).change("li-7101", -1, 11).change("li-7001", -2, 9)
+    out = call("change_history", a, entity_id="li-7001")["changes"]
+    return [c["entity_id"] for c in out], ["li-7001", "li-7001"]
+
+
+@held
+def j_find_a_line_by_part_of_its_name() -> Pair:
+    a = plain(318)
+    text = str(call("find_campaign", a, query="woodgrove"))
+    return ("li-8101" in text, "li-8001" in text), (True, False)
+
+
+@held
+def j_partner_low_on_one_line_every_day() -> Pair:
+    a = plain(319)
+    out = call("reconcile_delivery", a, report=to_csv(
+        scale(partner_rows(a), lambda r: 0.75 if r["id"] == "li-8201" else 1.0), USUAL))  # fmt: skip
+    return {i["id"]: i["gap"] for i in out["items"]}, {
+        "li-8001": near(0, places=0.001), "li-8101": near(0, places=0.001), "li-8201": near(0.25, places=0.001)}  # fmt: skip
+
+
+@held
+def j_partner_counts_more() -> Pair:
+    a = plain(320)
+    out = call("reconcile_delivery", a, report=to_csv(scale(partner_rows(a), lambda r: 1.2), USUAL))
+    return {i["status"] for i in out["items"]}, {"partner higher"}
+
+
+@held
+def j_partner_in_utc_new_york() -> Pair:
+    a = plain(321)
+    return verdicts(a, to_csv(utc_days(partner_rows(a), 5, "li-8001"), USUAL)), {
+        **CLEAN,
+        "li-8001": "time_zone",
+    }
+
+
+@held
+def j_partner_swaps_countries() -> Pair:
+    a = plain(322)
+    rows = scale(
+        partner_rows(a),
+        lambda r: {"GB": 0.6, "DE": 1.4}.get(r["country"], 1.0) if r["id"] == "li-8101" else 1.0,
+    )
+    out = call("reconcile_delivery", a, report=to_csv(rows, USUAL))
+    causes = {i["id"]: {h["cause"] for h in i["likely_causes"]} for i in out["items"]}
+    return ("geo" in causes["li-8101"], "geo" in causes["li-8001"]), (True, False)
+
+
+@held
+def j_partner_stopped_for_good() -> Pair:
+    a = plain(323)
+    stop = END - timedelta(days=4)
+    rows = scale(
+        partner_rows(a), lambda r: 0.02 if r["id"] == "li-8001" and r["date"] >= stop else 1.0
+    )
+    out = call("reconcile_delivery", a, report=to_csv(rows, USUAL))
+    top = next(i for i in out["items"] if i["id"] == "li-8001")["likely_causes"][0]
+    return (top["cause"], top["details"].get("onset")), ("sudden_change", stop.isoformat())
+
+
+@held
+def j_report_matched_by_name_only() -> Pair:
+    a = plain(324)
+    cols = {**without("Line item ID"), "Campaign name": lambda r: r["name"].upper()}
+    return verdicts(a, to_csv(partner_rows(a), cols)), CLEAN
+
+
+@held
+def j_report_with_a_total_row_and_title() -> Pair:
+    a = plain(325)
+    rows = partner_rows(a)
+    text = (
+        "Delivery report\n\n"
+        + to_csv(rows, USUAL)
+        + f"Total,,,,{round(sum(r['imps'] for r in rows))},1\n"
+    )
+    return verdicts(a, text), CLEAN
+
+
+@held
+def j_report_year_first_slashes() -> Pair:
+    a = plain(326)
+    return verdicts(
+        a, to_csv(partner_rows(a), {**USUAL, "Date": lambda r: r["date"].strftime("%Y/%m/%d")})
+    ), CLEAN
+
+
+@held
+def j_report_without_devices_or_countries() -> Pair:
+    a = plain(327)
+    return verdicts(a, to_csv(partner_rows(a), without("Device", "Country"))), CLEAN
+
+
+@held
+def j_billing_clean_in_yen() -> Pair:
+    a = plain(328, currency="JPY")
+    out = bill(a, partner_rows(a, 15))
+    return (out["clawback_risk"]["amount"], out["invoiced"]["currency"]), (0, "JPY")
+
+
+@held
+def j_billing_one_line_under() -> Pair:
+    a = plain(329)
+    rows = partner_rows(a, 15)
+    out = bill(a, scale(rows, lambda r: 0.5 if r["id"] == "li-8001" else 1.0))
+    return out["clawback_risk"]["amount"], near(spend(rows, "li-8001") / 2, places=2)
+
+
+@held
+def j_floor_break_even_figure() -> Pair:
+    r = call("floor_breakeven", plain(330), current_ecpm=4, new_ecpm=5, current_fill=0.6)
+    return any(near(0.48, places=1e-4) == v for v in r.values() if isinstance(v, float)), True
+
+
+@held
+def j_floor_bid_report_nobody_rebids() -> Pair:
+    out = call("floor_simulate", plain(331), new_floor=3, current_floor=1, rebid_share=0,
+               bid_report="Bid range,Bids,Impressions,Revenue\n1.00-3.00,9000,4000,8\n3.00-5.00,3000,2000,8\n")  # fmt: skip
+    return out["revenue_change"]["amount"], near(-8)
+
+
+@held
+def j_alert_partner_dark() -> Pair:
+    p = plain(332).partners[0]
+    a = Account(332, [Drop({"demand_partner": p}, requests=0)])
+    out = call("run_alerts", a)["alerts"]
+    return any(x["scope"] == {"demand_partner": p} and x["severity"] == "high" for x in out), True
+
+
+@held
+def j_alert_below_a_line() -> Pair:
+    a = plain(333)
+    fill = a.total("impressions") / a.total("requests")
+    text = '[[rule]]\nname = "f"\nmetric = "fill_rate"\ncondition = "below"\nvalue = {}\n'
+    return [
+        len(call("run_alerts", a, rules=text.format(v))["alerts"])
+        for v in (fill - 0.01, fill + 0.01)
+    ], [0, 1]
+
+
+@held
+def j_weekly_review_partner_down() -> Pair:
+    p = plain(334).partners[2]
+    out = call(
+        "weekly_partner_review", Account(334, [Drop({"demand_partner": p}, day=-6, ecpm=0.6)])
+    )["platforms"][0]
+    return {
+        x["partner"] for x in out["partners"] if {"revenue_down", "ecpm_down"} <= set(x["flags"])
+    }, {p}
+
+
+@held
+def j_morning_summary_revenue() -> Pair:
+    a = plain(335)
+    h = call("morning_summary", a)["platforms"][0]["headline"]["revenue"]
+    return (h["yesterday"]["amount"], h["last_week"]["amount"]), (
+        near(a.total("revenue")),
+        near(a.total("revenue", -7, -7)),
+    )
+
+
+@held
+def j_morning_summary_quiet() -> Pair:
+    return [call("morning_summary", plain(s))["platforms"][0]["anomalies"] for s in (336, 337)], [
+        [],
+        [],
+    ]
+
+
+@held
+def j_refresh_that_hurts() -> Pair:
+    text = "Period,Page views,Impressions,Revenue\nbefore,10000,20000,50\nafter,10000,30000,42\n"
+    c = call("refresh_impact", plain(338), report=text)["comparisons"][0]
+    return (c["verdict"], c["page_rpm_change"], c["ecpm_change"]), ("hurts", -0.16, -0.44)
+
+
+# a fourth set, written after the one miss in the third (countries that disagree both ways were never looked at)
+
+
+@held
+def k_countries_one_way_only() -> Pair:
+    a = plain(401)
+    rows = scale(
+        partner_rows(a), lambda r: 0.8 if (r["id"], r["country"]) == ("li-8101", "US") else 1.0
+    )
+    out = call("reconcile_delivery", a, report=to_csv(rows, USUAL))
+    return any(h["cause"] == "geo" for i in out["items"] for h in i["likely_causes"]), False
+
+
+@held
+def k_countries_swapped_a_little() -> Pair:
+    a = plain(402)
+    rows = scale(partner_rows(a), lambda r: {"US": 0.95, "AU": 1.05}.get(r["country"], 1.0))
+    return verdicts(a, to_csv(rows, USUAL)), CLEAN
+
+
+@held
+def k_countries_swapped_on_two_lines() -> Pair:
+    a = plain(403)
+    by = {"US": 0.7, "AU": 1.3}
+    rows = scale(
+        partner_rows(a), lambda r: by.get(r["country"], 1.0) if r["id"] != "li-8201" else 1.0
+    )
+    out = call("reconcile_delivery", a, report=to_csv(rows, USUAL))
+    return {
+        i["id"] for i in out["items"] if any(h["cause"] == "geo" for h in i["likely_causes"])
+    }, {"li-8001", "li-8101"}
+
+
+@held
+def k_partner_half_on_desktop() -> Pair:
+    a = plain(404)
+    rows = scale(
+        partner_rows(a), lambda r: 0.5 if (r["id"], r["device"]) == ("li-8201", "desktop") else 0.97
+    )
+    return verdicts(a, to_csv(rows, USUAL)), {**CLEAN, "li-8201": "counting_method"}
+
+
+@held
+def k_partner_in_utc_from_tokyo() -> Pair:
+    """The partner's day starts nine hours after ours: our first nine hours are booked on the day before."""
+    a = plain(405, timezone="Asia/Tokyo")
+    share, rows = sum(HOURS[:9]) / sum(HOURS), partner_rows(a)
+    by = {(r["id"], r["date"], r["device"], r["country"]): r["imps"] for r in rows}
+    out = [{**r, "imps": r["imps"] * (1 - share) + share * by.get(
+        (r["id"], r["date"] + timedelta(days=1), r["device"], r["country"]), 0.0)} for r in rows]  # fmt: skip
+    return set(verdicts(a, to_csv(out, without("Spend"))).values()), {"time_zone"}
+
+
+@held
+def k_partner_two_missing_days() -> Pair:
+    a = plain(406)
+    gone = {END - timedelta(days=6), END - timedelta(days=7)}
+    rows = [r for r in partner_rows(a) if r["id"] != "li-8101" or r["date"] not in gone]
+    return verdicts(a, to_csv(rows, USUAL)), {**CLEAN, "li-8101": "missing_days"}
+
+
+@held
+def k_partner_steady_ten_percent_is_within() -> Pair:
+    a = plain(407)
+    return verdicts(a, to_csv(scale(partner_rows(a), lambda r: 0.91), without("Spend"))), CLEAN
+
+
+@held
+def k_partner_knows_lines_we_do_not() -> Pair:
+    a = plain(408)
+    rows = partner_rows(a)
+    extra = [{**rows[0], "id": "zz-9", "name": "Fourth Coffee Launch"}]
+    out = call("reconcile_delivery", a, report=to_csv(rows + extra, USUAL))
+    return ({i["id"] for i in out["items"]}, "1 partner item(s) did not match" in out["verdict"]), (
+        set(CLEAN),
+        True,
+    )
+
+
+@held
+def k_report_semicolons_and_german_words() -> Pair:
+    a = plain(409)
+    cols = {
+        **USUAL,
+        "Spend": lambda r: f"{r['spend']:.2f}".replace(".", ","),
+        "Date": lambda r: r["date"].strftime("%d.%m.%Y"),
+    }
+    return verdicts(a, to_csv(partner_rows(a), cols, ";")), CLEAN
+
+
+@held
+def k_report_from_excel_in_utf16() -> Pair:
+    import tempfile
+    from pathlib import Path
+
+    a = plain(410)
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as d:
+        f = Path(d) / "partner.csv"
+        f.write_bytes(to_csv(partner_rows(a), USUAL, "\t").encode("utf-16"))
+        return verdicts(a, str(f)), CLEAN
+
+
+@held
+def k_report_indian_grouping() -> Pair:
+    a = plain(411)
+    rows = [
+        {**r, "imps": 1_250_000 + i} for i, r in enumerate(partner_rows(a)) if r["id"] == "li-8001"
+    ]
+
+    def lakh(r: Row) -> str:
+        n = str(round(r["imps"]))
+        return f"{n[:-5]},{n[-5:-3]},{n[-3:]}"
+
+    out = call(
+        "reconcile_delivery", a, report=to_csv(rows, {**without("Spend"), "Impressions": lakh})
+    )
+    return out["totals"]["partner"], sum(r["imps"] for r in rows)
+
+
+@held
+def k_report_empty_is_refused() -> Pair:
+    try:
+        call("reconcile_delivery", plain(412), report="Date,Line item ID,Impressions\n")
+    except ValueError as e:
+        return "no" in str(e).lower(), True
+    return "no error", True
+
+
+@held
+def k_billing_tight_tolerance() -> Pair:
+    a = plain(413)
+    rows = partner_rows(a, 15)
+    out = bill(a, scale(rows, lambda r: 0.96 if r["id"] == "li-8201" else 1.0), tolerance=0.02)
+    return out["clawback_risk"]["amount"], near(spend(rows, "li-8201") * 0.04, places=2)
+
+
+@held
+def k_billing_all_lines_short() -> Pair:
+    a = plain(414)
+    rows = partner_rows(a, 15)
+    return bill(a, scale(rows, lambda r: 0.6))["clawback_risk"]["amount"], near(
+        spend(rows) * 0.4, places=2
+    )
+
+
+@held
+def k_drop_partner_and_country_ecpm() -> Pair:
+    where = {"demand_partner": plain(415).partners[3], "country": "US"}
+    a = Account(415, [Drop(where, hour=5, ecpm=0.05)]).change("li-7301", 0, 4, 40)
+    return diagnose(a), truth(where, hour=5, driver="ecpm", cause="li-7301")
+
+
+@held
+def k_drop_small_wobble_is_normal() -> Pair:
+    return call("diagnose_revenue_drop", Account(416, [Drop({}, fill=0.97)]))["is_anomaly"], False
+
+
+@held
+def k_rise_is_not_called_a_drop() -> Pair:
+    r = call("diagnose_revenue_drop", Account(417, [Drop({"device": "mobile"}, ecpm=2.0)]))
+    return ("dropped" in r["verdict"].lower(), r["bridge_vs_baseline"]["main_driver"]), (
+        False,
+        "ecpm",
+    )
+
+
+@held
+def k_drop_of_one_site_in_pounds() -> Pair:
+    where = {"site": plain(418).sites[3]}
+    a = Account(418, [Drop(where, hour=14, fill=0.05)], currency="GBP", timezone="Europe/London")
+    return diagnose(a), truth(where, hour=14, cause=None)
+
+
+@held
+def k_anomaly_partner_timeouts_do_not_move_revenue() -> Pair:
+    p = plain(419).partners[0]
+    got = flags(Account(419, [Drop({"demand_partner": p}, timeouts=9)]), dimension="demand_partner")
+    return {m for name, m, _ in got if m in ("revenue", "ecpm", "fill_rate")}, set()
+
+
+@held
+def k_anomaly_whole_account() -> Pair:
+    return flags(Account(420, [Drop({}, requests=0.5)])), {
+        ("requests", "down"),
+        ("revenue", "down"),
+    }
+
+
+@held
+def k_totals_two_weeks_by_device() -> Pair:
+    a = plain(421)
+    r = call("run_report", a, start_date="last_14_days", dimensions=["device"])
+    return {x["device"]: x["impressions"] for x in r["rows"]}, {
+        d: near(a.total("impressions", -13, device=d), places=1) for d in ("desktop", "mobile")}  # fmt: skip
+
+
+@held
+def k_floor_raise_by_hand() -> Pair:
+    """2,000 impressions at 2.00 are lost, half come back at 3.00: 4.00 becomes 3.00."""
+    out = call("floor_simulate", plain(422), new_floor=3, current_floor=1, rebid_share=0.5,
+               bid_report="Bid range,Bids,Impressions,Revenue\n1.00-3.00,5000,2000,4\n3.00-5.00,3000,2000,8\n")  # fmt: skip
+    return out["revenue_change"]["amount"], near(-1)
+
+
+@held
+def k_alert_direction_up_ignores_falls() -> Pair:
+    rule = '[[rule]]\nname = "x"\nmetric = "revenue"\ncondition = "change"\nvalue = 0.2\ndirection = "up"\n'
+    return [
+        len(call("run_alerts", Account(423, [Drop({}, ecpm=e)]), rules=rule)["alerts"])
+        for e in (0.5, 1.5)
+    ], [0, 1]
+
+
+@held
+def k_alert_country_split() -> Pair:
+    rule = '[[rule]]\nname = "c"\nmetric = "requests"\ndimension = "country"\n'
+    out = call("run_alerts", Account(424, [Drop({"country": "AU"}, requests=0.4)]), rules=rule)[
+        "alerts"
+    ]
+    return [x["scope"] for x in out], [{"country": "AU"}]
+
+
+@held
+def k_weekly_review_partner_gone() -> Pair:
+    p = plain(425).partners[1]
+    out = call(
+        "weekly_partner_review", Account(425, [Drop({"demand_partner": p}, day=-6, requests=0)])
+    )["platforms"][0]
+    return [x["partner"] for x in out["partners"] if "went_dark" in x["flags"]], [p]
+
+
+@held
+def k_scorecard_revenue_of_the_month() -> Pair:
+    a = plain(426)
+    out = call("publisher_scorecard", a, month="2026-10")["platforms"][0]["sites"]
+    return {s["site"]: s["revenue"]["amount"] for s in out}, {
+        s: near(a.total("revenue", -48, -18, site=s)) for s in a.sites}  # fmt: skip
+
+
+@held
+def k_morning_summary_biggest_mover() -> Pair:
+    p = plain(427).partners[0]
+    out = call("morning_summary", Account(427, [Drop({"demand_partner": p}, fill=0.2)]))[
+        "platforms"
+    ][0]
+    down = [m["value"] for m in out["top_movers_down"] if m["dimension"] == "demand_partner"]
+    return down[0], p
+
+
+@held
+def k_refresh_no_effect() -> Pair:
+    text = "Group,Page views,Impressions,Revenue\ncontrol,10000,20000,50\ntest,10000,20100,50.5\n"
+    return call("refresh_impact", plain(428), report=text)["comparisons"][0][
+        "verdict"
+    ], "no clear effect"
+
+
 @pytest.mark.parametrize("name", FIRST)
 def test_first(name: str) -> None:
     got, want = FIRST[name]()
