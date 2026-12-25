@@ -87,7 +87,9 @@ def _creative_hygiene(c: Connector, line: Entity) -> list[dict[str, Any]]:
         if cr is None:
             continue
         url = str(cr.attributes.get("click_url") or "")
-        if not url:
+        if cr.attributes.get("click_url", "") is None:
+            pass  # GAM keeps no landing page for this creative, so there is nothing to check
+        elif not url:
             out.append(
                 _issue(
                     "click_url",

@@ -112,9 +112,18 @@ LINE_STATUS = {
     "COMPLETED": "completed",
     "DRAFT": "draft",
     "PENDING_APPROVAL": "draft",
-    "NEEDS_CREATIVES": "active",
     "DISAPPROVED": "disapproved",
     "CANCELED": "canceled",
+}
+# Creative types for which GAM has no landing page field, so a missing one is not a mistake.
+NO_CLICK_URL = {
+    "adExchangeCreative",
+    "adSenseCreative",
+    "html5Creative",
+    "internalRedirectCreative",
+    "legacyDfpCreative",
+    "programmaticCreative",
+    "richMediaStudioCreative",
 }
 CHANNEL_OF_TYPE = {"AD_EXCHANGE": "Ad Exchange", "ADSENSE": "AdSense"}
 DIRECT_TYPES = {"SPONSORSHIP", "STANDARD"}
@@ -157,6 +166,27 @@ def size_str(s: dict[str, Any] | None, video: bool = False) -> str:
     s = s or {}
     w, h = int(_num(s.get("width"))), int(_num(s.get("height")))
     return f"{w}x{h}{'v' if video else ''}" if w and h else ""
+
+
+def creative_details(raw: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """The one type-specific block of a GAM creative (``imageCreative``, …) and its name."""
+    for kind, block in raw.items():
+        if kind.endswith("Creative") and isinstance(block, dict):
+            return kind, block | (block.get("vastInfo") or {})
+    return "", {}
+
+
+def fixed_floor(subrules: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The floor every bid on a pricing rule must clear, or ``None`` if it has no fixed one.
+
+    A subrule without a selector covers all bids; otherwise the lowest floor is the only price
+    that holds for every bid. Target and Google-optimized prices are not fixed floors.
+    """
+    floors = [s for s in subrules if s.get("cpmThresholdType") == "FLOOR" and s.get("cpmThreshold")]
+    floors = [s for s in floors if not s.get("candidateSelector")] or floors
+    return min(
+        (s["cpmThreshold"] for s in floors), key=lambda m: money(m, "")["amount"], default=None
+    )
 
 
 def date_value(v: Any) -> str:
@@ -335,29 +365,46 @@ class GamLiveConnector(Connector):
                 "external_order_id": raw.get("externalOrderId"),
             }
         elif et == EntityType.CREATIVE:
-            approval = str(raw.get("policyStatus") or raw.get("reviewStatus") or "")
-            video = any(k in raw for k in ("duration", "vastXmlUrl", "vastRedirectUrl"))
+            kind, details = creative_details(raw)
+            video = any(w in kind.lower() for w in ("video", "vast", "overlay", "settopbox"))
+            # A third-party tag handles its own click. GAM returns CLICK_TO_WEB with an empty URL
+            # for one even when it was created with destinationUrlType NONE (seen live).
+            no_url = (
+                kind in NO_CLICK_URL
+                or kind == "thirdPartyCreative"
+                or details.get("destinationUrlType") == "NONE"
+            )
+            url = details.get("destinationUrl") or details.get("clickTrackingUrl")
             attrs |= {
                 "size": size_str(raw.get("size"), video),
-                "click_url": raw.get("destinationUrl") or "",
-                "approval_status": approval.lower() or "unknown",
-                "policy_note": raw.get("policyViolations") or None,
-                "trackers": [str(t) for t in raw.get("thirdPartyImpressionTrackingUrls") or []],
+                "creative_type": kind,
+                "click_url": url or (None if no_url or not kind else ""),
+                "approval_status": "unknown",  # the API does not say; check it in the GAM UI
+                "trackers": [str(t) for t in details.get("thirdPartyImpressionTrackingUrls") or []],
                 "advertiser_id": self._oid(EntityType.ADVERTISER, last(raw.get("advertiser"))),
             }
-            status = "approved" if approval in ("", "APPROVED", "ALLOWED") else approval
         elif et == EntityType.PRICING_RULE:
+            subrules = raw.get("pricingSubrules") or []
+            floor = fixed_floor(subrules)
             attrs |= {
-                "floor": money(raw.get("floorPrice") or raw.get("price"), self.currency),
+                "floor": money(floor, self.currency) if floor else None,
                 "targeted_units": self._targeted_units(raw.get("targeting")),
-                "priority": raw.get("priority"),
+                "prices": [
+                    {
+                        "type": str(s.get("cpmThresholdType") or "").lower(),
+                        "cpm": money(s["cpmThreshold"], self.currency)
+                        if s.get("cpmThreshold")
+                        else None,
+                        "applies_to": s.get("candidateSelector") or "all",
+                    }
+                    for s in subrules
+                ],
             }
         elif et == EntityType.YIELD_GROUP:
             attrs |= {
                 "targeted_units": self._targeted_units(raw.get("targeting")),
                 "demand_channel": "Open Bidding",
                 "kind": "programmatic",
-                "format": raw.get("format") or raw.get("adFormat"),
             }
         elif et == EntityType.ADVERTISER:
             attrs |= {"company_type": raw.get("type")}
@@ -388,7 +435,7 @@ class GamLiveConnector(Connector):
         targeting = raw.get("targeting") or {}
         geo = (targeting.get("geoTargeting") or {}).get("targetedGeos") or []
         caps = [
-            f"{c.get('maxImpressions')} per {c.get('timeAmount') or c.get('numTimeUnits') or 1} "
+            f"{c.get('maxImpressions')} per {c.get('timeAmount') or 1} "
             f"{str(c.get('timeUnit', '')).lower()}"
             for c in raw.get("frequencyCaps") or []
         ]

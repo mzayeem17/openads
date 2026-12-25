@@ -319,12 +319,26 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
     changes = c.changes(datetime.combine(since, time.min, tz), datetime.combine(end, time.max, tz))
 
     findings: list[dict[str, Any]] = []
-    reviewed = []
+    reviewed: list[dict[str, Any]] = []
+    entry: dict[str, Any]
     covering: dict[str, list[tuple[str, float]]] = {}
     for rule in rules:
         a = rule.attributes
         targets = list(a.get("targeted_units") or [])
-        floor = float((a.get("floor") or {}).get("amount") or 0.0)
+        fixed = (a.get("floor") or {}).get("amount")
+        if fixed is None or not targets:
+            entry = {
+                "pricing_rule_id": rule.id,
+                "name": rule.name,
+                "floor": money(float(fixed), c.currency) if fixed is not None else None,
+                "targeted_units": targets,
+                "not_compared": "no fixed floor (target or Google-optimized price)"
+                if fixed is None
+                else "the rule does not target ad units directly, so its clearing price is unknown",
+            }
+            reviewed.append(entry | ({"prices": a["prices"]} if a.get("prices") else {}))
+            continue
+        floor = float(fixed)
         for u in targets:
             covering.setdefault(u, []).append((rule.id, floor))
         channels = a.get("applies_to_channels") or ["all"]
@@ -346,7 +360,7 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
         ]
         fill_in = sum_rows(inside).fill_rate if inside else None
         fill_out = sum_rows(outside).fill_rate if outside else None
-        entry: dict[str, Any] = {
+        entry = {
             "pricing_rule_id": rule.id,
             "name": rule.name,
             "floor": money(floor, c.currency),
@@ -466,6 +480,11 @@ def pricing_rules_review(c: Connector, start: date, end: date) -> dict[str, Any]
         verdict = (
             f"{len(rules)} pricing rule(s) reviewed; floors look in line with clearing prices."
         )
+    skipped = sum("not_compared" in r for r in reviewed)
+    if skipped and skipped == len(rules):
+        verdict = f"None of the {skipped} pricing rule(s) could be compared with a clearing price."
+    elif skipped:
+        verdict += f" {skipped} rule(s) could not be compared with a clearing price."
     return {
         "verdict": verdict,
         "findings": findings,

@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 import pytest
+from gam_contract import check
 from openads_core.cache import ReportCache
 from openads_core.connectors.base import ConnectorError, UnsupportedError
 from openads_core.guard import WriteBlocked, WriteGuard
@@ -173,7 +174,7 @@ def connector(net: FakeNetwork, allow_writes: bool = True) -> GamLiveConnector:
         "1234",
         lambda scopes: "tok",
         cache=ReportCache(),
-        client=httpx.Client(transport=httpx.MockTransport(net.handler)),
+        client=httpx.Client(transport=httpx.MockTransport(lambda r: check(r, net.handler(r)))),
         sleep=lambda s: None,
         allow_writes=allow_writes,
     )

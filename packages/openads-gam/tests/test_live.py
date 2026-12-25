@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 import pytest
+from gam_contract import api, check
 from openads_core.cache import ReportCache
 from openads_core.connectors.base import ConnectorError, UnsupportedError
 from openads_core.guard import WriteGuard
@@ -17,8 +18,17 @@ from openads_core.model import Dimension as D
 from openads_core.model import EntityType, Platform, ReportQuery, WriteAction
 
 from openads_gam import forecast as fc
-from openads_gam.live import GamLiveConnector, date_value, money, size_str
+from openads_gam.live import (
+    NO_CLICK_URL,
+    GamLiveConnector,
+    date_value,
+    fixed_floor,
+    money,
+    size_str,
+)
 from openads_gam.pacing import creative_causes
+from openads_gam.qa import _creative_hygiene
+from openads_gam.yield_analysis import pricing_rules_review
 
 NET = "networks/1234"
 BASE = "https://admanager.googleapis.com/v1"
@@ -40,7 +50,7 @@ def line(i: int, **over: Any) -> dict[str, Any]:
         "goal": {"goalType": "LIFETIME", "unitType": "IMPRESSIONS", "units": "1000000"},
         "stats": {"impressionsDelivered": "250000"},
         "creativePlaceholders": [{"size": {"width": 300, "height": 250}}],
-        "frequencyCaps": [{"maxImpressions": 3, "numTimeUnits": 1, "timeUnit": "DAY"}],
+        "frequencyCaps": [{"maxImpressions": "3", "timeAmount": "1", "timeUnit": "DAY"}],
         "targeting": {
             "inventoryTargeting": {"targetedAdUnits": [{"adUnit": f"{NET}/adUnits/55"}]},
             "geoTargeting": {"targetedGeos": [f"{NET}/geoTargets/2840"]},
@@ -94,6 +104,9 @@ class FakeGam:
         self.soap_body = ""
         self.keys: list[dict[str, Any]] = []
         self.reject_metric = ""
+        self.subrules: list[dict[str, Any]] = [
+            {"cpmThresholdType": "FLOOR", "cpmThreshold": {"currencyCode": "USD", "units": "2"}}
+        ]
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/v1/")
@@ -143,7 +156,7 @@ class FakeGam:
                     "name": f"{NET}/creatives/900",
                     "displayName": "Contoso 300x250",
                     "size": {"width": 300, "height": 250},
-                    "destinationUrl": "https://contoso.example/spring",
+                    "imageCreative": {"destinationUrl": "https://contoso.example/spring"},
                     "advertiser": f"{NET}/companies/5",
                 },
             )
@@ -193,15 +206,19 @@ class FakeGam:
             )
         if path in (f"{NET}/pricingRules", f"{NET}/yieldGroups", f"{NET}/creatives"):
             key_ = path.rsplit("/", 1)[-1]
-            item = {
+            item: dict[str, Any] = {
                 "name": f"{NET}/{key_}/3",
                 "displayName": f"{key_} three",
                 "status": "ACTIVE",
-                "floorPrice": {"currencyCode": "USD", "units": "2"},
-                "targeting": {
-                    "inventoryTargeting": {"targetedAdUnits": [{"adUnit": f"{NET}/adUnits/55"}]}
-                },
             }
+            if key_ != "creatives":
+                item["targeting"] = {
+                    "inventoryTargeting": {"targetedAdUnits": [{"adUnit": f"{NET}/adUnits/55"}]}
+                }
+            else:
+                item.pop("status")
+            if key_ == "pricingRules":
+                item["pricingSubrules"] = self.subrules
             return httpx.Response(200, json={key_: [item]})
         if path == f"{NET}/changeEvents":
             assert "changeTime >=" in request.url.params["filter"]
@@ -300,7 +317,7 @@ def gam(fake: FakeGam) -> GamLiveConnector:
         "1234",
         tokens,
         cache=ReportCache(),
-        client=httpx.Client(transport=httpx.MockTransport(fake.handler)),
+        client=httpx.Client(transport=httpx.MockTransport(lambda r: check(r, fake.handler(r)))),
         sleep=lambda s: None,
     )
 
@@ -409,7 +426,7 @@ def test_overrides_win(fake: FakeGam) -> None:
         account_name="Mine",
         timezone="UTC",
         currency="USD",
-        client=httpx.Client(transport=httpx.MockTransport(fake.handler)),
+        client=httpx.Client(transport=httpx.MockTransport(lambda r: check(r, fake.handler(r)))),
     )
     d = c.describe()
     assert (d["timezone"], d["currency"], d["account_name"]) == ("UTC", "USD", "Mine")
@@ -443,9 +460,76 @@ def test_other_entity_types(gam: GamLiveConnector) -> None:
     assert rule.id == "pr-3" and rule.attributes["floor"]["amount"] == 2.0
     yg = gam.entities(EntityType.YIELD_GROUP)[0]
     assert yg.attributes["targeted_units"] == ["au-55"]
-    assert gam.entities(EntityType.CREATIVE)[0].status == "approved"
+    assert gam.entities(EntityType.CREATIVE)[0].status == "active"
     every = gam.entities()
     assert {e.type for e in every} >= {EntityType.LINE_ITEM, EntityType.ADVERTISER}
+
+
+def test_pricing_rule_prices(gam: GamLiveConnector, fake: FakeGam) -> None:
+    def usd(units: str) -> dict[str, str]:
+        return {"currencyCode": "USD", "units": units}
+
+    some = {"sizeSelector": {}}
+    floor = {"cpmThresholdType": "FLOOR"}
+    target = {"cpmThresholdType": "TARGET", "cpmThreshold": usd("9")}
+    everyone = floor | {"cpmThreshold": usd("3")}
+    big = floor | {"cpmThreshold": usd("5"), "candidateSelector": some}
+    small = floor | {"cpmThreshold": usd("1"), "candidateSelector": some}
+    assert fixed_floor([small, big, everyone, target]) == usd("3")
+    assert fixed_floor([big, small]) == usd("1")
+    assert fixed_floor([target, {"cpmThresholdType": "OPTIMIZED"}]) is None
+
+    fake.subrules = [target]
+    out = pricing_rules_review(gam, date(2026, 12, 4), date(2026, 12, 5))
+    assert out["findings"] == [] and "None of the 1" in out["verdict"]
+    assert out["pricing_rules"][0]["floor"] is None  # never reported as a floor of 0
+    assert out["pricing_rules"][0]["prices"][0]["cpm"]["amount"] == 9.0
+
+
+def test_creative_click_url_and_trackers(gam: GamLiveConnector) -> None:
+    def read(**block: Any) -> dict[str, Any]:
+        raw = {"name": f"{NET}/creatives/1", "size": {"width": 640, "height": 480}, **block}
+        return gam._to_entity(EntityType.CREATIVE, raw).attributes
+
+    pixel = "https://track.contoso.example/i?c=%%CACHEBUSTER%%"
+    image = {"destinationUrl": "https://c.example", "thirdPartyImpressionTrackingUrls": [pixel]}
+    a = read(imageCreative=image)
+    assert a["click_url"] == "https://c.example" and a["trackers"] == [pixel]
+    video = read(videoCreative={"vastInfo": {"destinationUrl": "https://v.example"}})
+    assert video["click_url"] == "https://v.example" and video["size"] == "640x480v"
+    assert read(imageCreative={})["click_url"] == ""  # a real gap: QA flags it
+    assert read(imageCreative={"destinationUrlType": "NONE"})["click_url"] is None
+    as_returned = {"destinationUrl": "", "destinationUrlType": "CLICK_TO_WEB"}
+    assert read(thirdPartyCreative=as_returned)["click_url"] is None
+    assert read(html5Creative={})["click_url"] is None
+
+
+def test_qa_skips_creatives_without_a_landing_page_field(
+    gam: GamLiveConnector, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line_ = gam.entity("li-1")
+    assert line_ is not None
+    creative = gam.entity("cr-900")
+    assert creative is not None
+    for url, issues in (("", 1), (None, 0)):
+        cr = creative.model_copy(update={"attributes": creative.attributes | {"click_url": url}})
+        monkeypatch.setattr(gam, "entity", lambda _id, cr=cr: cr)
+        assert len(_creative_hygiene(gam, line_)) == issues
+
+
+def test_no_click_url_types_match_google() -> None:
+    schemas = api()["schemas"]
+    blocks = {
+        k: schemas[v["$ref"]]["properties"]
+        for k, v in schemas["GoogleAdsAdmanagerV1__Creative"]["properties"].items()
+        if k.endswith("Creative")
+    }
+    without = {
+        k
+        for k, p in blocks.items()
+        if not {"destinationUrl", "clickTrackingUrl", "vastInfo"} & set(p)
+    }
+    assert without == NO_CLICK_URL
 
 
 def test_single_line_reads_creatives(gam: GamLiveConnector, fake: FakeGam) -> None:
@@ -572,7 +656,7 @@ def test_native_report(gam: GamLiveConnector, fake: FakeGam) -> None:
         date(2026, 12, 4),
         date(2026, 12, 5),
         ["DEVICE_CATEGORY_NAME"],
-        ["AD_REQUESTS", "IMPRESSIONS", "REVENUE", "CLICKS", "X", "Y"],
+        ["AD_REQUESTS", "IMPRESSIONS", "REVENUE", "CLICKS", "CTR", "AVERAGE_ECPM"],
         {"LINE_ITEM_NAME": ["Contoso"]},
         interval="day",
     )

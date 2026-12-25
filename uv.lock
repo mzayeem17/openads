@@ -1114,7 +1114,7 @@ dev = [
 
 [[package]]
 name = "openads-gam"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "packages/openads-gam" }
 dependencies = [
     { name = "google-auth" },
