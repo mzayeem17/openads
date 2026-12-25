@@ -22,6 +22,7 @@ EXPECTED = {
         "pause_or_resume",
         "reconcile_delivery",
         "reconcile_billing",
+        "month_close",
         "morning_summary",
     },
     "yield": {
@@ -36,6 +37,7 @@ EXPECTED = {
         "detect_anomalies",
         "reconcile_delivery",
         "reconcile_billing",
+        "month_close",
         "morning_summary",
         "weekly_partner_review",
         "publisher_scorecard",

@@ -14,7 +14,9 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
 
-from openads_core.connectors.demo.world import DemoWorld, _noise
+from openads_core.connectors.base import Connector
+from openads_core.connectors.demo.world import DEMAND_BY_ID, DemoWorld, _noise
+from openads_core.model import Dimension, EntityType, MetricRow, ReportQuery
 
 # sample file -> demand id -> what is planted
 SAMPLE_DISCREPANCIES: dict[str, dict[str, dict[str, Any]]] = {
@@ -209,6 +211,101 @@ SAMPLES: dict[str, Callable[[DemoWorld], str]] = {
     "ssp_partner_report.csv": ssp_partner_report_csv,
     "verification_report.csv": verification_report_csv,
 }
+
+
+# ----------------------------------------------------------------------------- month close
+
+# What the demo month hides, by position: direct lines and exchanges in the order of their ids.
+MONTH_CLOSE_PLANTED = {
+    "first direct line": "booked 10 % more than it delivered: a make-good is owed",
+    "second direct line": "booked 4 % less than it delivered: the extra cannot be billed",
+    "first exchange": "takes 6 % off for invalid traffic",
+    "last exchange": "sent a delivery report but no payment",
+}
+
+
+def month_close_files(c: Connector, start: date, end: date) -> tuple[str | None, list[str], str]:
+    """An IO, the partner reports and a payment file for one month of a demo account."""
+    items = {
+        e.name.lower(): e
+        for kind in (EntityType.LINE_ITEM, EntityType.DEMAND_TAG)
+        for e in c.entities(kind)
+    }
+    by_day = ReportQuery(
+        start_date=start, end_date=end, dimensions=[Dimension.DEMAND, Dimension.DATE]
+    )
+    delivery: dict[str, list[MetricRow]] = defaultdict(list)
+    for r in c.report(by_day).rows:
+        e = items.get(r.dimensions["demand"].lower())
+        if e and r.impressions > 0 and r.revenue.amount > 0:
+            delivery[e.id].append(r)
+    by_id = {e.id: e for e in items.values()}
+
+    def payer(i: str) -> str:
+        d = DEMAND_BY_ID[i]
+        return d.advertiser if d.kind == "direct" else d.partner
+
+    direct = [i for i in sorted(delivery) if DEMAND_BY_ID[i].kind == "direct"]
+    exchanges = [i for i in sorted(delivery) if i not in direct]
+    io_rows: list[dict[str, Any]] = []
+    report: list[dict[str, Any]] = []
+    third_party: list[dict[str, Any]] = []
+    owed: dict[str, float] = defaultdict(float)
+    for n, i in enumerate(direct):
+        imps = sum(r.impressions for r in delivery[i])
+        cpm = round(sum(r.revenue.amount for r in delivery[i]) / imps * 1000, 2)
+        booked = round(imps * {0: 1.10, 1: 0.96}.get(n, 1.0))
+        io_rows.append(
+            {
+                "Line item ID": i,
+                "Line name": by_id[i].name,
+                "Advertiser": payer(i),
+                "Start date": start.isoformat(),
+                "End date": end.isoformat(),
+                "Impressions": booked,
+                "CPM": cpm,
+            }
+        )
+        owed[payer(i)] += min(imps, booked) * cpm / 1000
+        third_party += [
+            {
+                "Date": r.dimensions["date"],
+                "Placement ID": i,
+                "Impressions": round(r.impressions * 0.97),
+            }
+            for r in delivery[i]
+        ]
+    for i in exchanges:
+        for r in delivery[i]:
+            spend = round(r.revenue.amount * 0.98, 2)
+            owed[payer(i)] += spend
+            report.append(
+                {
+                    "Date": r.dimensions["date"],
+                    "Tag ID": i,
+                    "Impressions": round(r.impressions * 0.98),
+                    "Net revenue": spend,
+                }
+            )
+    sellers = list(dict.fromkeys(payer(i) for i in exchanges))
+    if len(sellers) > 1:
+        owed.pop(sellers[-1])  # planted: no payment arrived
+    paid = []
+    for who, amount in owed.items():
+        cut = round(amount * 0.06, 2) if who in sellers[:1] else 0.0
+        got = round(amount - cut, 2)
+        paid.append(
+            {
+                "Partner": who,
+                "Month": f"{start:%Y-%m}",
+                "Final revenue": got,
+                "Deductions": cut or "",
+                "Amount paid": got,
+            }
+        )
+    reports = [to_csv(x) for x in (report, third_party) if x]
+    # The one SpringServe direct tag is a flight: some months have no direct line at all.
+    return to_csv(io_rows) if io_rows else None, reports, to_csv(paid)
 
 
 # ----------------------------------------------------------------------------- refresh tests
