@@ -435,6 +435,7 @@ render = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "hypothesis" },
     { name = "mypy" },
     { name = "playwright" },
     { name = "pytest" },
@@ -455,6 +456,7 @@ provides-extras = ["render"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "hypothesis", specifier = "==6.179.0" },
     { name = "mypy", specifier = "==2.4.1" },
     { name = "playwright", specifier = "==1.65.3" },
     { name = "pytest", specifier = "==9.2.0" },

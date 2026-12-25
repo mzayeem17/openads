@@ -58,7 +58,13 @@ _HOOKS = r"""
       };
     } catch (e) {}
   };
+  const open = window.open;
   wrap(window, 'open', 'popup', () => null, (a) => a[0] || 'about:blank');
+  // open(url, '_top') is a redirect, not a new window: let it run, so that it is recorded and cancelled as one.
+  const popup = window.open;
+  window.open = function (...a) {
+    return (/^_(top|parent|self)$/i.test(String(a[1])) ? open : popup).apply(this, a);
+  };
   const denied = () => Promise.reject(new DOMException('denied by the sandbox', 'NotAllowedError'));
   try { wrap(navigator.geolocation, 'getCurrentPosition', 'permission', () => undefined, () => 'geolocation'); } catch (e) {}
   try { wrap(navigator.geolocation, 'watchPosition', 'permission', () => 0, () => 'geolocation'); } catch (e) {}
@@ -83,6 +89,12 @@ _HOOKS = r"""
       return play.apply(this, arguments);
     };
   } catch (e) {}
+  // <audio autoplay> and .autoplay = true start without a play() call. A video with no sound track is harmless.
+  document.addEventListener('canplay', (e) => {
+    const m = e.target;
+    if (m.autoplay && !m.muted && m.volume > 0 && (m.tagName === 'AUDIO' || m.webkitAudioDecodedByteCount > 0))
+      say('audio', m.currentSrc || m.tagName);
+  }, true);
   try {
     const add = window.addEventListener;
     window.addEventListener = function (type, ...rest) {
@@ -226,18 +238,22 @@ async def render_async(
                 ignore_https_errors=False,
             )
 
+            def app_link(url: str) -> None:
+                scheme = urlsplit(url).scheme.lower()
+                if scheme in ("", "http", "https", "about", "javascript", "data", "blob"):
+                    return
+                if not any(n.url == url and n.phase == phase() for n in trace.navigations):
+                    trace.navigations.append(Navigation(url=url, at_ms=now(), phase=phase(), target="top", how="link"))
+
             async def report(source_: Any, kind_: str, detail: str) -> None:
                 if kind_ == "popup":
                     trace.popups.append(Popup(url=str(detail), at_ms=now(), phase=phase()))
                 elif kind_ == "link-click":
                     url = str(detail).split(" [download]")[0]
-                    scheme = urlsplit(url).scheme.lower()
                     if str(detail).endswith("[download]"):
                         event("download", url)
-                    elif scheme and scheme not in ("http", "https", "about", "javascript", "data", "blob"):
-                        trace.navigations.append(
-                            Navigation(url=url, at_ms=now(), phase=phase(), target="top", how="link")
-                        )
+                    else:
+                        app_link(url)
                 else:
                     event(str(kind_), str(detail))
 
@@ -247,7 +263,7 @@ async def render_async(
             async def route(route_: Any) -> None:
                 req = route_.request
                 url = req.url
-                if url == PAGE_URL:
+                if url == PAGE_URL and not state["ready"]:  # later, it is the creative reloading the page
                     await route_.fulfill(status=200, content_type="text/html", body=page_html)
                     return
                 if url == CREATIVE_URL and kind != "url":
@@ -398,6 +414,9 @@ async def render_async(
 
             cdp = await context.new_cdp_session(page)
             await cdp.send("Performance.enable")
+            # An app link opened by script never reaches the network layer; Chrome still announces it here.
+            await cdp.send("Page.enable")
+            cdp.on("Page.frameRequestedNavigation", lambda e: app_link(e["url"]))
 
             async def task_ms() -> float | None:
                 try:

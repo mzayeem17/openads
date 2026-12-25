@@ -16,16 +16,26 @@ from creative_safety_scanner.models import Finding
 URL = re.compile(r"""(?:https?|wss?):\/\/[^\s"'<>`\\)]+""", re.I)
 _TOP_NAV = re.compile(
     r"""\b(?:window\.)?(?:top|parent)(?:\.window)?\.location(?:\.href)?\s*=(?!=)"""
-    r"""|\b(?:top|parent)\.location\.(?:replace|assign)\s*\("""
-    r"""|\bwindow\.top\.location""",
+    r"""|\b(?:top|parent)\.location\.(?:replace|assign|reload)\s*\(""",
     re.I,
 )
 _SELF_NAV = re.compile(
     r"""(?<![.\w])(?:window\.|document\.|self\.)?location(?:\.href)?\s*=(?!=)|\blocation\.(?:replace|assign)\s*\(""",
     re.I,
 )
-_META_REFRESH = re.compile(r"""<meta[^>]+http-equiv\s*=\s*["']?refresh["']?[^>]*>""", re.I)
+# Tags stop at the next "<" as well as ">": without that, a file of repeated "<a " takes hours to read.
+_META_REFRESH = re.compile(r"""<meta[^<>]+http-equiv\s*=\s*["']?refresh["']?[^<>]*>""", re.I)
 _WINDOW_OPEN = re.compile(r"""\bwindow\.open\s*\(|(?<![.\w])open\s*\(\s*["'`]https?:""", re.I)
+# URLs that name something and are never loaded: comments, XML namespaces and JSON-LD vocabularies.
+_NOT_LOADED = re.compile(
+    r"""<!--.*?(?:-->|$)|(?<![\w"'])/\*.*?(?:\*/|$)|(?<![:"'`\w/])//[^\n]*|\sxmlns(?::\w+)?\s*=\s*(?:"[^"]*"|'[^']*')"""
+    r"""|<script[^<>]+application/ld\+json.*?(?:</script>|$)""",
+    re.I | re.S,
+)
+_OLD_SCRIPT_COMMENT = re.compile(r"""(<script\b[^<>]*>\s*)<!--""", re.I)  # hides code from 1990s browsers; it runs
+_CODE = re.compile(
+    r"""<script\b[^<>]*>(.*?)(?:</script|$)|\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)|(javascript:[^>]*)""", re.I | re.S
+)
 _DIALOG = re.compile(r"""(?<![.\w])(?:window\.)?(?:alert|confirm|prompt)\s*\(""")
 _APP_SCHEME = re.compile(
     r"""["'`]((?:itms-apps|itms-appss|itms|market|intent|tel|sms|whatsapp|tg)://?[^"'`\s]*)""", re.I
@@ -46,9 +56,9 @@ _OBFUSCATION = (
     re.compile(r"""(?:\\x[0-9a-f]{2}){12,}""", re.I),
     re.compile(r"""_0x[0-9a-f]{4,}""", re.I),
 )
-_HREF = re.compile(r"""<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
+_HREF = re.compile(r"""<a\b[^<>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
 _CLICK_TAG = re.compile(r"""\bclick(?:Tag|TAG|_tag|Url|URL|through|Through)\d*\s*[=:]\s*["'`]([^"'`]+)""")
-_DOWNLOAD = re.compile(r"""<a\b[^>]*\bdownload\b|\.(?:exe|apk|dmg|msi|scr|bat|pkg)(?:["'?#]|$)""", re.I)
+_DOWNLOAD = re.compile(r"""<a\b[^<>]*\bdownload\b|\.(?:exe|apk|dmg|msi|scr|bat|pkg)(?:["'?#]|$)""", re.I)
 
 
 @dataclass
@@ -80,8 +90,13 @@ def scan_source(source: str) -> StaticResult:
         + [unescape(u) for u in _CLICK_TAG.findall(text) if u.lower().startswith(("http://", "https://"))]
     )
 
+    loaded = _NOT_LOADED.sub(" ", _OLD_SCRIPT_COMMENT.sub(r"\1", text))
     insecure = _unique(
-        [u for u in res.urls if u.lower().startswith(("http://", "ws://")) and "w3.org" not in u.lower()]
+        [
+            u
+            for u in (unescape(m).rstrip(".,;") for m in URL.findall(loaded))
+            if u.lower().startswith(("http://", "ws://")) and "w3.org" not in u.lower() and u not in res.landing
+        ]
     )
     if insecure:
         _add(
@@ -93,6 +108,15 @@ def scan_source(source: str) -> StaticResult:
             f"for example {insecure[0][:120]}. On an https page the browser blocks or rewrites these.",
             subject=insecure[0],
             fix="Use https:// (or wss://) for every call.",
+        )
+    if plain := next((u for u in res.landing if u.lower().startswith("http://")), None):
+        _add(
+            out,
+            "warning",
+            "secure",
+            "insecure-landing",
+            f"The click goes to a page that is not https ({plain[:120]}).",
+            subject=plain,
         )
     if _TOP_NAV.search(text):
         _add(
@@ -143,7 +167,8 @@ def scan_source(source: str) -> StaticResult:
             "the source cannot tell which.",
             assumption=True,
         )
-    if _DIALOG.search(text):
+    code = "\n".join("".join(m) for m in _CODE.findall(text)) if text.lstrip().startswith("<") else text
+    if _DIALOG.search(code):  # visible text may say "Price alert (new)"
         _add(
             out,
             "warning",
