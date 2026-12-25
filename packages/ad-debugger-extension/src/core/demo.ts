@@ -310,6 +310,9 @@ export function demoSnapshot(name = "broken"): Snapshot {
         reservedHeight: d.reserve,
         bytes: null,
         resources: null,
+        sticky: false,
+        video: false,
+        outsideContent: false,
       },
       longTaskMs: sc.heavyAd?.unit === d.id ? 1840 : 0,
       refreshCount: s ? 1 : 0,
@@ -398,6 +401,8 @@ export function demoSnapshot(name = "broken"): Snapshot {
       adBytes: 412_000 + requested.length * 96_000,
       totalResources: 96,
       interventions: [],
+      content: { top: 100, height: 3600, source: "article" },
+      stickyVideos: 0,
     },
   };
 }

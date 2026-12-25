@@ -14,6 +14,7 @@ import {
   type AuctionUnit,
   type BidderResult,
   type BidStatus,
+  type ContentArea,
   type ConsentSnapshot,
   type GppSnapshot,
   type GptSlot,
@@ -358,8 +359,48 @@ function elementOf(
       reservedHeight: reserved(el) ?? reserved(el.parentElement),
       bytes,
       resources,
+      sticky: isSticky(win, el),
+      video: hasVideo(el, frame),
+      outsideContent: safe(
+        () => !el.closest("main, article, [role=main]") && !!el.closest(SITE_CHROME),
+        false,
+      ),
     },
   };
+}
+
+const SITE_CHROME = "header, footer, nav, [role=banner], [role=contentinfo], [role=navigation]";
+
+function isSticky(win: Win, el: Element): boolean {
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    const at = node;
+    const position = safe(() => win.getComputedStyle(at).position, "");
+    if (position === "fixed" || position === "sticky") return true;
+  }
+  return false;
+}
+
+function hasVideo(el: Element, frame: HTMLIFrameElement | null): boolean {
+  return !!el.querySelector("video") || safe(() => !!frame?.contentDocument?.querySelector("video"), false);
+}
+
+/** The article when the page has one main article, else the main element, else unknown. */
+function contentArea(win: Win): ContentArea | null {
+  const find = (selector: string) =>
+    safe(() => [...win.document.querySelectorAll(selector)], [])
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+  const area = (r: DOMRect, source: ContentArea["source"]): ContentArea => ({
+    top: Math.round(r.top + (win.scrollY || 0)),
+    height: Math.round(r.height),
+    source,
+  });
+  const [main, ...mains] = find("main, [role=main]");
+  const [article, ...articles] = find("article");
+  // A lone small article is a teaser on a longer page, not the content itself.
+  if (article && !articles.length && (!main || article.height >= main.height / 2))
+    return area(article, "article");
+  return main && !mains.length ? area(main, "main") : null;
 }
 
 function readGpt(win: Win, rec: Recorder): GptSnapshot | null {
@@ -804,5 +845,9 @@ function readPage(win: Win, rec: Recorder, gpt: GptSnapshot | null): PageSnapsho
     adBytes: ads.reduce((n, e) => n + (e.transferSize || 0), 0),
     totalResources: resources.length,
     interventions: [...rec.interventions],
+    content: contentArea(win),
+    stickyVideos: safe(() => [...win.document.querySelectorAll("video")], []).filter(
+      (v) => v.getBoundingClientRect().height > 0 && !slots.some((s) => s.el.contains(v)) && isSticky(win, v),
+    ).length,
   };
 }

@@ -25,6 +25,7 @@ An ads.txt file is a small text file that decides whether buyers will bid on you
 - **"Did a partner's line disappear?"** Monitoring that compares each run with the last and alerts, to Slack if you like, when a required line goes missing.
 - **"What can I safely remove?"** Duplicates, broken lines, dead exchanges and unused resellers, with only provable problems marked for removal.
 - **"Can you build the file for me?"** A clean file from a partner list, grouped and de-duplicated.
+- **"Which AI agents may sell our ads?"** A check of `adagents.json`, the new AdCP file that lists them: who may sell what, and entries that have expired, clash, or authorise nothing. The standard is young, so each answer names the version checked (AdCP 3.3.7).
 - **"Are all my sites and apps fine?"** Hundreds of domains or apps in one run, including app-ads.txt found through the store listing.
 
 ## Who it is for
@@ -80,6 +81,7 @@ adstxt-manager monitor TARGET... | @targets.txt [--store snapshots] [--required 
 adstxt-manager cleanup TARGET [--usage usage.csv] [--out cleaned.txt]
 adstxt-manager build partners.csv --owner pub.com [--manager "sales.com, US"] [--contact ...]
                                [--subdomain ...] [--inventory-partner ...] [--app] [--fill-cert-ids]
+adstxt-manager adagents TARGET                       # adagents.json: which AI agents may sell the ads
 adstxt-manager app-path https://developer.example    # where crawlers look for app-ads.txt
 adstxt-manager demo                                  # demo targets
 adstxt-manager serve                                 # MCP server over stdio
@@ -110,7 +112,7 @@ ctx.close()
 
 ## MCP (Claude Desktop / Claude Code)
 
-The server has four read-only tools: `check_ads_txt` (one or many targets), `diff_ads_txt`, `suggest_ads_txt_cleanup` and `build_ads_txt`. They only read public files and return text. Nothing is ever uploaded or published.
+The server has five read-only tools: `check_ads_txt` (one or many targets), `diff_ads_txt`, `suggest_ads_txt_cleanup`, `build_ads_txt` and `check_adagents_json`. They only read public files and return text. Nothing is ever uploaded or published.
 
 Claude Code:
 

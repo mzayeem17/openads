@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
 from adstxt_manager import __version__
+from adstxt_manager.adagents import check_adagents
 from adstxt_manager.build import build_ads_txt, read_partners
 from adstxt_manager.bulk import check_many, row, summary
 from adstxt_manager.check import Context, check, default_cache_dir
@@ -30,6 +31,8 @@ ads.txt / app-ads.txt manager (ads.txt 1.1, app-ads.txt, sellers.json 1.0).
   "assumption": true are judgement calls, not spec violations.
 - suggest_ads_txt_cleanup and build_ads_txt only return text; they never publish anything. The user must
   upload the file themselves.
+- check_adagents_json validates the separate file that lists which AI agents may sell a publisher's ads. Few
+  publishers have one: a missing file is not a problem.
 - If a target starts with demo:, say the data is synthetic.
 
 {CREDIT}
@@ -127,6 +130,19 @@ def build_ads_txt_tool(
     ).model_dump()
 
 
+def check_adagents_json(target: str) -> dict[str, Any]:
+    """Validate a publisher's adagents.json: the file that lists which AI agents may sell its ads (AdCP).
+
+    Shows each agent, what it may sell and whether it is active, and flags entries that authorise nothing, have
+    expired, clash with an exclusive agent, or that buyers would refuse. The standard is young, so the answer names
+    the version checked.
+
+    target: a domain (acme.com), an https:// address, a local .json file, the JSON text itself, or demo:<domain>
+    (demo:acme-news.example has problems, demo:northwind-sports.example is clean).
+    """
+    return check_adagents(target)
+
+
 def build_server() -> MCPServer:
     server: MCPServer = MCPServer(
         name="adstxt-manager", title="ads.txt Manager", instructions=INSTRUCTIONS, version=__version__
@@ -135,6 +151,7 @@ def build_server() -> MCPServer:
         (check_ads_txt, "check_ads_txt", "Check ads.txt / app-ads.txt"),
         (diff_ads_txt, "diff_ads_txt", "Diff two ads.txt files"),
         (suggest_ads_txt_cleanup, "suggest_ads_txt_cleanup", "Suggest ads.txt cleanups"),
+        (check_adagents_json, "check_adagents_json", "Check adagents.json"),
         (build_ads_txt_tool, "build_ads_txt", "Build an ads.txt from partners"),
     ):
         server.add_tool(fn, name=name, title=title, annotations=_READ_ONLY)

@@ -51,6 +51,16 @@ Specs and libraries this tool is built against, checked on 2026-12-06.
   - A DIRECT line whose sellers.json domain differs from the file's OWNERDOMAIN, or from the site's root domain, is flagged as an **assumption-level** warning, because sales houses legitimately use MANAGERDOMAIN.
 - **Exchanges that host sellers.json somewhere else:** looked up from a small public override table that users can extend (`--sellers-url domain=url`). The table holds only publicly documented locations.
 
+## adagents.json (AdCP 3.3.7, read on 2026-12-26)
+
+- Schema: https://adcontextprotocol.org/schemas/3.3.7/adagents.json and its `core/` and `enums/` parts. Text: https://github.com/adcontextprotocol/adcp/blob/main/docs/governance/property/adagents.mdx
+- **Location:** `https://{domain}/.well-known/adagents.json`, at most 3 redirects, HTTPS only, inside the same root domain. A 404 is not a fault.
+- **`authoritative_location`:** must be HTTPS, must not redirect, and must not point to another pointer.
+- **Served as** `application/json`; anything else fails validation.
+- **A broken property is skipped,** not the whole file. A missing `authorized_agents` makes the file unusable.
+- **An agent address without a path** covers every path on that host. That is how the "exclusive" check decides that two entries are the same agent.
+- **Not checked:** the content of `formats`, `collections` and `signals`, signing keys, other publishers' files named in `publisher_properties`, and the fallback through the MANAGERDOMAIN line in ads.txt.
+
 ## Decisions
 
 - **No live writes anywhere:** the tool reads public files and writes local files (snapshots and built ads.txt) only.

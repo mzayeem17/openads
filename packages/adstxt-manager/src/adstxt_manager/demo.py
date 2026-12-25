@@ -162,6 +162,64 @@ ROUTES: dict[str, Route] = {
     **{f"https://{ex}/sellers.json": (200, "application/json", body) for ex, body in SELLERS.items()},
 }
 
+ADAGENTS_CLEAN = {
+    "$schema": "https://adcontextprotocol.org/schemas/3.3.7/adagents.json",
+    "contact": {"name": "Northwind Media", "domain": "northwind-media.example"},
+    "properties": [
+        {
+            "property_id": "northwind_sports",
+            "property_type": "website",
+            "name": "Northwind Sports",
+            "identifiers": [{"type": "domain", "value": "northwind-sports.example"}],
+            "tags": ["sports"],
+        }
+    ],
+    "authorized_agents": [
+        {
+            "url": "https://sales-agent.northwind-media.example",
+            "authorized_for": "All Northwind Sports inventory",
+            "authorization_type": "property_ids",
+            "property_ids": ["northwind_sports"],
+            "delegation_type": "direct",
+        }
+    ],
+    "last_updated": "2026-12-01T09:00:00Z",
+}
+ADAGENTS_BROKEN = {
+    "properties": [
+        {
+            "property_id": "acme_news",
+            "property_type": "website",
+            "name": "Acme News",
+            "identifiers": [{"type": "domain", "value": "https://acme-news.example/"}],
+        }
+    ],
+    "authorized_agents": [
+        {
+            "url": "https://agent.northwind-sales.example",
+            "authorized_for": "Display on Acme News",
+            "authorization_type": "property_ids",
+            "property_ids": ["acme_news"],
+            "exclusive": True,
+        },
+        {
+            "url": "https://agent.contoso-ads.example",
+            "authorized_for": "Video on Acme News",
+            "authorization_type": "property_ids",
+            "property_ids": ["acme_news"],
+        },
+        {
+            "url": "http://old-agent.example",
+            "authorized_for": "A pilot that ended",
+            "authorization_type": "property_tags",
+            "property_tags": ["premium"],
+            "effective_until": "2026-06-30T00:00:00Z",
+        },
+    ],
+}
+for _host, _file in (("northwind-sports.example", ADAGENTS_CLEAN), ("acme-news.example", ADAGENTS_BROKEN)):
+    ROUTES[f"https://{_host}/.well-known/adagents.json"] = (200, "application/json", json.dumps(_file))
+
 TARGETS: dict[str, str] = {
     "acme-news.example": "Planted problems: seller-type mismatches, unknown and foreign seller IDs, duplicates, "
     "a dead exchange, a URL in field 1, a typo, a bad MANAGERDOMAIN country",

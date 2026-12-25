@@ -139,6 +139,7 @@ export function toMarkdown(r: Report, s: Snapshot): string {
     "## Page impact",
     "",
     `- CLS ${sum.cls}; ${page.shifts.length} layout shift${page.shifts.length === 1 ? "" : "s"} recorded, ${sum.adCls} caused by ad slots`,
+    `- Ad density: ${sum.adDensity === null ? "not measured" : `${Math.round(sum.adDensity * 100)} % of the main content's height`}`,
     `- Ad requests: ${s.gpt?.adRequests.length ?? 0}; first sent at ${ms(sum.firstAdRequestMs)}; first ad rendered at ${ms(sum.firstAdRenderMs)}`,
     `- Page: DOM ready ${ms(page.domContentLoaded)}, load ${ms(page.load)}, first contentful paint ${ms(page.firstContentfulPaint)}`,
     `- Ad tech requests from the page: ${page.adResources} of ${page.totalResources} (${(page.adBytes / 1024).toFixed(0)} KB)`,

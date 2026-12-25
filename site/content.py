@@ -173,6 +173,7 @@ TOOLS: list[dict] = [
             ("Did a partner's line disappear?", "Monitoring that compares each run with the last and alerts, to Slack if you like, when a required line goes missing."),
             ("What can I safely remove?", "Duplicates, broken lines, dead exchanges and unused resellers, with only provable problems marked for removal."),
             ("Can you build the file for me?", "A clean file from a partner list, grouped and de-duplicated."),
+            ("Which AI agents may sell our ads?", "A check of adagents.json, the new file that lists them: who may sell what, and entries that expired, clash or authorise nothing."),
             ("Are all my sites and apps fine?", "Hundreds of domains or apps in one run, including app-ads.txt found through the store listing."),
         ],
         "who": [
@@ -241,6 +242,7 @@ TOOLS: list[dict] = [
             ("Who won the auction, and why?", "Each bidder's bid, CPM and response time, timeouts, and the winner."),
             ("Is consent blocking ads?", "The consent status the page is sending."),
             ("Are ads slowing the page?", "The impact of ads on the page."),
+            ("Does the page show too many ads?", "Ad density and sticky video against the Better Ads Standards of January 2026."),
             ("What do I put in the ticket?", "A debug report ready to paste."),
         ],
         "who": [
@@ -392,6 +394,8 @@ FINDER = [
     ("CTV pods are not filling, or a demand partner is timing out", "openads-springserve", "ss_demand_scorecard"),
     ("A video ad will not play, or returns a VAST error", "vast-inspector", "inspect"),
     ("The ads.txt file may be wrong, or a line went missing", "adstxt-manager", "check"),
+    ("AI agents may sell our ads, and the list has to be right", "adstxt-manager", "adagents"),
+    ("A page may carry too many ads", "ad-debugger-extension", "side panel"),
     ("A buyer says our supply chain is not verified", "schain-validator", "chain"),
     ("An ad slot on a page is empty", "ad-debugger-extension", "side panel"),
     ("Fill is low in a mobile app", "inapp-ad-debugger", "inspect"),

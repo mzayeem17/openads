@@ -46,6 +46,19 @@ export interface SlotElement {
   /** Bytes loaded inside a friendly (same-origin) ad iframe; null when the iframe cannot be read. */
   bytes: number | null;
   resources: number | null;
+  /** Stays on screen while the page scrolls. Absent, like the next two, in snapshots older than 0.1.2. */
+  sticky?: boolean;
+  /** Holds a video player the page can see; one inside a cross-origin iframe is not visible to it. */
+  video?: boolean;
+  /** In the site's header, footer or navigation, which the Better Ads Standards leave out. */
+  outsideContent?: boolean;
+}
+
+/** The main content part of the page, in document pixels. */
+export interface ContentArea {
+  top: number;
+  height: number;
+  source: "article" | "main";
 }
 
 export interface GptSlot {
@@ -190,6 +203,10 @@ export interface PageSnapshot {
   totalResources: number;
   /** Interventions the browser reported to the top frame (e.g. heavy ad removals in same-origin frames). */
   interventions: { id: string; message: string }[];
+  /** Null when the page does not mark its main content clearly. Absent in snapshots older than 0.1.2. */
+  content?: ContentArea | null;
+  /** Players outside GPT slots that stay on screen: they may show an ad or the site's own video. */
+  stickyVideos?: number;
 }
 
 export interface Snapshot {
@@ -266,6 +283,8 @@ export interface Report {
     timeouts: number;
     cls: number;
     adCls: number;
+    /** Ad height as a share of the main content's height; null when it cannot be measured. */
+    adDensity: number | null;
     firstAdRequestMs: Ms | null;
     firstAdRenderMs: Ms | null;
     consent: string;

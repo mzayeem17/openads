@@ -38,6 +38,7 @@ ARGS = {
     **dict.fromkeys(["supply_path_audit", "dsp_pacing", "dsp_trends", "dsp_deal_check"], REPORT),
     "deal_debug": {"publisher_report": "demo"},
     **dict.fromkeys(["google_ads_search_term_waste", "google_ads_pmax_waste", "google_ads_placement_review"], REPORT),
+    "check_adagents_json": {"target": "demo:acme-news.example"},
     "check_ads_txt": {"targets": ["demo:acme-news.example"]},
     "diff_ads_txt": {"old_text": "ssp.example, 1, DIRECT", "new_text": "ssp.example, 2, DIRECT"},
     "suggest_ads_txt_cleanup": {"target": "demo:acme-news.example"},

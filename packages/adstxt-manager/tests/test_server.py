@@ -10,7 +10,7 @@ from adstxt_manager.server import INSTRUCTIONS, build_server
 
 pytestmark = pytest.mark.anyio
 
-TOOLS = {"check_ads_txt", "diff_ads_txt", "suggest_ads_txt_cleanup", "build_ads_txt"}
+TOOLS = {"check_ads_txt", "diff_ads_txt", "suggest_ads_txt_cleanup", "build_ads_txt", "check_adagents_json"}
 
 
 def payload(res: Any) -> Any:

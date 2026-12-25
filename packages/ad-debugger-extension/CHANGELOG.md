@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New Better Ads check: ad density on desktop and mobile, and video ads that stay on screen, against the January 2026 standards. Pages whose main content or video player is unclear say "check by hand".
+
 ## v0.1.1 (2026-12-26)
 
 Fixes found by running it on 135 pages in real Chrome with Google's ad tag, Prebid.js and the IAB consent libraries.
