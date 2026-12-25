@@ -1,6 +1,6 @@
 [project]
 name = "creative-safety-scanner"
-version = "0.1.3"
+version = "0.1.4"
 description = "Creative safety scanner: renders an ad creative or tag in a sandboxed browser, records its network calls, flags auto-redirects, pop-ups, heavy-ad violations and insecure calls, checks landing domains against malware and phishing lists, and writes a block list for Google Ad Manager or SpringServe. CLI, Python API and MCP server."
 readme = "README.md"
 license = "MIT"
@@ -25,6 +25,11 @@ render = ["playwright==1.65.3"]
 
 [project.scripts]
 creative-safety-scanner = "creative_safety_scanner.cli:app"
+
+[project.urls]
+Homepage = "https://mzayeem17.github.io/openads/tools/creative-safety-scanner.html"
+Repository = "https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner"
+Issues = "https://github.com/mzayeem17/openads/issues"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

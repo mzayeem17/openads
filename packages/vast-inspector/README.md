@@ -1,17 +1,17 @@
 # vast-inspector
 
 [![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mzayeem17/openads/blob/main/packages/vast-inspector/LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
 
 **Paste a VAST, VMAP or SpringServe tag and find out why the video ad will not play, before the TV does. An open-source VAST validator and CTV tag debugger for the command line, Python and Claude (MCP).**
 
-![vast-inspector on the ctv-chain demo](docs/demo.svg)
+![vast-inspector on the ctv-chain demo](https://raw.githubusercontent.com/mzayeem17/openads/main/packages/vast-inspector/docs/demo.svg)
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.2 · Demo mode needs no credentials and no network
+> v0.1.3 · Demo mode needs no credentials and no network
 
 ## Why this exists
 
@@ -115,7 +115,7 @@ Then ask: *"Inspect demo:ctv-chain as a Roku and tell me why it might not play"*
 
 ## SpringServe demand tags (optional)
 
-To inspect a demand tag by its ID, create a `.env` file (template: [`.env.example`](.env.example)) and fill in a **read-only** SpringServe API user:
+To inspect a demand tag by its ID, create a `.env` file (template: [`.env.example`](https://github.com/mzayeem17/openads/blob/main/packages/vast-inspector/.env.example)) and fill in a **read-only** SpringServe API user:
 
 ```bash
 uvx --env-file .env vast-inspector inspect springserve:123456 --device roku

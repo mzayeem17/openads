@@ -1,17 +1,17 @@
 # OpenAds Buy Side
 
 [![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mzayeem17/openads/blob/main/packages/openads-buyside/LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
 
 **Ask Claude where your programmatic budget is leaking. An open-source MCP server and CLI for media buyers: supply path optimization (SPO), DSP pacing and deal troubleshooting, and Google Ads waste, all from the reports you already export.**
 
-![OpenAds Buy Side](docs/social-preview.png)
+![OpenAds Buy Side](https://raw.githubusercontent.com/mzayeem17/openads/main/packages/openads-buyside/docs/social-preview.png)
 
 *OpenAds by Zayeem.* Part of the OpenAds family: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve), [OpenAds core](https://github.com/mzayeem17/openads/tree/main/packages/openads-core), [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) and [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator).
 
-> v0.1.2 · Read-only · No credentials: every tool works from a CSV, TSV or JSON export · Demo mode runs on synthetic data with no network
+> v0.1.3 · Read-only · No credentials: every tool works from a CSV, TSV or JSON export · Demo mode runs on synthetic data with no network
 
 ## Why this exists
 
@@ -169,7 +169,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy src
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](https://github.com/mzayeem17/openads/blob/main/packages/openads-buyside/CONTRIBUTING.md) and [SECURITY.md](https://github.com/mzayeem17/openads/blob/main/packages/openads-buyside/SECURITY.md).
 
 ## Feedback
 
