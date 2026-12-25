@@ -9,7 +9,7 @@ import zlib
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from inapp_ad_debugger.models import Exchange
 
@@ -31,6 +31,7 @@ class Capture:
 def load_capture(data: bytes | str, name: str = "") -> Capture:
     """Parse a capture. Raises CaptureError with a how-to-export hint for formats it cannot read."""
     raw = data.encode("utf-8", "replace") if isinstance(data, str) else data
+    raw = raw.removeprefix(b"\xef\xbb\xbf")  # some Windows exports start with a byte order mark
     head = raw[:64].lstrip()
     if raw[:2] == b"\xac\xed" or name.lower().endswith(".chls"):
         raise CaptureError(
@@ -48,7 +49,7 @@ def load_capture(data: bytes | str, name: str = "") -> Capture:
             "mitmdump -nr flows.mitm --set hardump=capture.har"
         )
     try:
-        doc = json.loads(raw.decode("utf-8-sig", "replace"))
+        doc = json.loads(raw.decode("utf-8", "replace"))
     except json.JSONDecodeError as exc:
         raise CaptureError(f"The file is not valid JSON ({exc.msg} at line {exc.lineno}).") from exc
 
@@ -117,7 +118,10 @@ def _number(value: Any) -> float | None:
 
 
 def _exchange(index: int, url: str, **kw: Any) -> Exchange:
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:  # one malformed URL must not stop the rest of the capture being read
+        parts = urlsplit("")
     return Exchange(
         index=index,
         url=url,
@@ -150,7 +154,7 @@ def _from_har(log: dict[str, Any]) -> Capture:
         body = _decode(_text(post.get("text")), _text(post.get("encoding")), req_headers.get("content-encoding"))
         if body is None and isinstance(post.get("params"), list):
             pairs = [(str(p.get("name", "")), str(p.get("value", ""))) for p in post["params"] if isinstance(p, dict)]
-            body = "&".join(f"{k}={v}" for k, v in pairs) or None
+            body = urlencode(pairs) or None
         status = res.get("status")
         cap.exchanges.append(
             _exchange(

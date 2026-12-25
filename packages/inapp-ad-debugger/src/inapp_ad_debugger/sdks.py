@@ -73,7 +73,7 @@ BUILT_IN: tuple[Sdk, ...] = (
         "googleads.g.doubleclick.net pubads.g.doubleclick.net securepubads.g.doubleclick.net "
         "pagead2.googlesyndication.com googleads4.g.doubleclick.net",
         "google.com",
-        (r"^/mads/", r"^/gampad/ads", r"^/pagead/ads", r"^/getconfig/pubsetting"),
+        (r"^/mads/", r"^/gampad/ads", r"^/pagead/ads"),  # /getconfig/pubsetting only loads settings
     ),
     _s("AppLovin MAX", "mediation", "applovin.com applvn.com", "applovin.com", (r"/mediate", r"/\d\.\d/ad\b")),
     _s(
