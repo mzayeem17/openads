@@ -23,6 +23,8 @@ UNDER_PACE = 0.9  # below this is under-pacing
 AT_RISK_DAYS = 3  # under-pacing with this few days left is at risk
 EARLY_FINISH_DAYS = 3  # reaching the goal this many days before the end is over-pacing
 
+GONE = ("canceled", "archived")  # taken off the books: nothing to pace or check
+
 STATUS_ORDER = (
     "not delivering",
     "at risk",
@@ -157,7 +159,7 @@ def paced_lines(c: Connector, as_of: date, search: str | None = None) -> list[En
         a = e.attributes
         if not a.get("goal_impressions") or not a.get("start") or not a.get("end"):
             continue
-        if _day(a["end"]) < as_of - timedelta(days=7):
+        if _day(a["end"]) < as_of - timedelta(days=7) or e.status in GONE:
             continue
         out.append(e)
     return out
@@ -166,17 +168,20 @@ def paced_lines(c: Connector, as_of: date, search: str | None = None) -> list[En
 def compute_pacing(c: Connector, lines: list[Entity], as_of: date) -> list[Pacing]:
     started = [e for e in lines if _day(e.attributes["start"]) <= as_of]
     daily: dict[str, dict[date, float]] = defaultdict(dict)
-    if started:
-        first = min(_day(e.attributes["start"]) for e in started)
+    first = min((_day(e.attributes["start"]) for e in started), default=as_of)
+    while started:
+        # Report rows carry names, so lines that share a name go into separate reports.
+        by_name = {e.name: e.id for e in reversed(started)}
+        batch = [e for e in started if by_name[e.name] == e.id]
+        started = [e for e in started if by_name[e.name] != e.id]
         rep = c.report(
             ReportQuery(
                 start_date=first,
                 end_date=as_of,
                 dimensions=[Dimension.DEMAND, Dimension.DATE],
-                filters={Dimension.DEMAND: [e.id for e in started]},
+                filters={Dimension.DEMAND: [e.id for e in batch]},
             )
         )
-        by_name = {e.name: e.id for e in started}
         for r in rep.rows:
             lid = by_name.get(r.dimensions["demand"], r.dimensions["demand"])
             daily[lid][date.fromisoformat(r.dimensions["date"])] = r.impressions
@@ -321,6 +326,8 @@ def _competition_cause(
     filters: dict[Dimension, list[str]] = {Dimension.AD_UNIT: units}
     if countries:
         filters[Dimension.COUNTRY] = countries
+    if a.get("devices"):
+        filters[Dimension.DEVICE] = list(a["devices"])
     supply = c.report(ReportQuery(start_date=start, end_date=as_of, filters=filters)).rows
     requests = sum(r.requests for r in supply) / days
     rows = c.report(

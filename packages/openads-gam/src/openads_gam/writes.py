@@ -8,6 +8,7 @@ applying needs the confirm token from that dry run.
 
 from __future__ import annotations
 
+import re
 import zlib
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -53,6 +54,15 @@ PUC_SNIPPET = """<script src="https://cdn.jsdelivr.net/npm/prebid-universal-crea
   ucTagData.hbPb = "%%PATTERN:hb_pb{s}%%";
   try {{ ucTag.renderAd(document, ucTagData); }} catch (e) {{ console.log(e); }}
 </script>"""
+
+
+def _puc(suffix: str) -> str:
+    """The creative with every key cut to GAM's 20 characters, as Prebid sends them."""
+    return re.sub(
+        r"%%PATTERN:(\w+)%%",
+        lambda m: f"%%PATTERN:{m[1][:20]}%%",
+        PUC_SNIPPET.format(s=suffix),
+    )
 
 
 def _id(prefix: str, *parts: object) -> str:
@@ -217,11 +227,11 @@ def specs_from_io(io_text: str, ad_units: list[str]) -> list[LineItemSpec]:
                 name=row["line_name"],
                 start_date=date.fromisoformat(row["start_date"]),
                 end_date=date.fromisoformat(row["end_date"]),
-                goal_impressions=int(float(goal.replace(",", ""))) if goal else None,
-                cpm=float(row["cpm"].replace("$", "")),
-                line_item_type=qa.IO_TYPES.get(row.get("priority", "").lower(), "STANDARD"),
+                goal_impressions=int(qa.number(row, "goal_impressions")) if goal else None,
+                cpm=qa.number(row, "cpm"),
+                line_item_type=qa.io_type(row.get("priority") or "STANDARD"),
                 ad_units=ad_units,
-                sizes=sorted(qa._split(row.get("sizes", ""))),
+                sizes=sorted(qa.io_sizes(row.get("sizes", ""))),
                 countries=sorted(qa._countries(row.get("geo", ""))),
                 frequency_cap=row.get("frequency_cap") or None,
             )
@@ -336,10 +346,11 @@ def price_buckets(granularity: str, custom: list[dict[str, float]] | None = None
         inc, cap = Decimal(inc_s), Decimal(cap_s)
         if inc <= 0 or cap <= price:
             raise ConnectorError("each range needs a positive increment and a higher max")
-        while price + inc <= cap:
-            price += inc
-            out.append(f"{price:.2f}")
-    return out
+        # Like Prebid: round down from the start of each range, and send the last max for any
+        # higher bid.
+        out += [f"{price + i * inc:.2f}" for i in range(int((cap - price) / inc) + 1)]
+        price = cap
+    return list(dict.fromkeys([*out, f"{price:.2f}"]))
 
 
 def create_prebid_line_items(
@@ -391,7 +402,7 @@ def create_prebid_line_items(
                         "size": size,
                         "advertiser": "Prebid",
                         "creative_type": "THIRD_PARTY",
-                        "snippet": PUC_SNIPPET.format(s=suffix),
+                        "snippet": _puc(suffix),
                         "safe_frame_compatible": True,
                     },
                 ).model_dump(mode="json")
@@ -486,12 +497,17 @@ def bulk_update_line_items(
         raise ConnectorError("use end_date or extend_days, not both")
     lines: list[Entity] = []
     for ref in refs or []:
-        e = c.entity(ref) or next(
-            (x for x in c.entities(EntityType.LINE_ITEM) if x.name.lower() == ref.lower()), None
-        )
+        e = c.entity(ref)
+        if e is None:
+            same = [x for x in c.entities(EntityType.LINE_ITEM) if x.name.lower() == ref.lower()]
+            if len(same) > 1:
+                ids = ", ".join(x.id for x in same)
+                raise ConnectorError(f"{len(same)} line items are named {ref!r}; use an id: {ids}")
+            e = same[0] if same else None
         if e is None or e.type != EntityType.LINE_ITEM:
             raise ConnectorError(f"no GAM line item {ref!r}")
-        lines.append(e)
+        if e not in lines:
+            lines.append(e)
     if search:
         lines += [e for e in c.entities(EntityType.LINE_ITEM, search=search) if e not in lines]
     if not lines:

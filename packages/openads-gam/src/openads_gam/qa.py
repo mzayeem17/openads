@@ -11,19 +11,29 @@ Two checks an ad-ops team runs before and after launch:
 
 from __future__ import annotations
 
-import csv
-import io
 import os
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Any
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from openads_core.connectors.base import Connector, ConnectorError
-from openads_core.files import read_input
+from openads_core.files import csv_rows, read_input
 from openads_core.model import Entity, EntityType
+from openads_core.reconcile.importer import (
+    TOTAL_WORDS,
+    date_order,
+    decimal_comma,
+    normalise_country,
+    normalise_device,
+    parse_date,
+    parse_number,
+)
+from openads_core.reconcile.match import same_numbers
 from openads_core.tools.adops import _score
 
-from openads_gam.pacing import compute_pacing, creative_causes, with_creatives
+from openads_gam.pacing import GONE, compute_pacing, creative_causes, with_creatives
 
 SEVERITY = ("blocking", "high", "medium", "low")
 CACHEBUSTER = re.compile(r"%%CACHEBUSTER%%|\[timestamp\]|\[cachebuster\]|%%TIMESTAMP%%", re.I)
@@ -163,7 +173,7 @@ def check_line(c: Connector, line: Entity, as_of: date) -> list[dict[str, Any]]:
                 )
             )
 
-    if lt == "STANDARD" and not a.get("goal_impressions"):
+    if lt == "STANDARD" and not any(v for k, v in a.items() if k.startswith("goal_")):
         issues.append(
             _issue("goal", "high", "STANDARD line item has no impression goal.", "Set the IO goal.")
         )
@@ -216,7 +226,7 @@ def qa_line_items(
         if not include_programmatic and lt not in (*DIRECT_TYPES, "HOUSE"):
             continue
         end = a.get("end")
-        if end and date.fromisoformat(str(end)[:10]) < as_of:
+        if (end and date.fromisoformat(str(end)[:10]) < as_of) or e.status in GONE:
             continue
         lines.append(e)
     results: list[dict[str, Any]] = []
@@ -292,7 +302,6 @@ FIELD_SEVERITY = {
     "sizes": "medium",
     "frequency_cap": "medium",
 }
-COUNTRY_NAMES = {"usa": "US", "united states": "US", "uk": "GB", "united kingdom": "GB"}
 
 
 def _key(h: str) -> str:
@@ -306,44 +315,132 @@ def read_io(text_or_path: str) -> list[dict[str, str]]:
     looks_like_file = text.strip().lower().endswith((".csv", ".tsv", ".txt"))
     if text is text_or_path and "\n" not in text and looks_like_file:
         raise ConnectorError(f"IO file not found: {text.strip()}")
-    reader = csv.DictReader(io.StringIO(text.strip()))
-    if not reader.fieldnames:
+    grid = csv_rows(text)
+    if not grid:
         raise ConnectorError("the IO has no header row")
-    lookup: dict[str, str] = {}
-    for h in reader.fieldnames:
-        k = _key(h)
-        for field, names in ALIASES.items():
-            if k in names and field not in lookup.values():
-                lookup[h] = field
-                break
-    if "line_name" not in lookup.values() and "line_item_id" not in lookup.values():
+
+    def columns(cells: list[str]) -> dict[int, str]:
+        found: dict[int, str] = {}
+        for i, h in enumerate(cells):
+            for field, names in ALIASES.items():
+                if _key(h) in names and field not in found.values():
+                    found[i] = field
+                    break
+        return found
+
+    # A title block often comes first; the header is the first row with two known columns.
+    head = next((i for i, r in enumerate(grid[:30]) if len(columns(r)) >= 2), 0)
+    lookup = columns(grid[head])
+    if not {"line_name", "line_item_id"} & set(lookup.values()):
         raise ConnectorError("the IO needs a line name or line_item_id column")
     rows = []
-    for raw in reader:
-        row = {lookup[h]: (v or "").strip() for h, v in raw.items() if h in lookup}
-        if any(row.values()):
+    for raw in grid[head + 1 :]:
+        row = {f: raw[i].strip() for i, f in lookup.items() if i < len(raw)}
+        row = {f: v for f, v in row.items() if v.lower() not in BLANK}
+        label = row.get("line_name") or row.get("line_item_id") or raw[0]
+        if any(row.values()) and label.strip(" :").lower() not in TOTAL_WORDS:
             rows.append(row)
     if not rows:
         raise ConnectorError("the IO has no line rows")
+    order = date_order([r[f] for r in rows for f in ("start_date", "end_date") if r.get(f)])
+    figures = ("goal_impressions", "cpm")
+    comma = decimal_comma(*([r.get(f, "") for r in rows] for f in figures))
+    for row in rows:
+        for f in figures:
+            if (n := parse_number(row.get(f), comma)) is not None:
+                row[f] = f"{n:.15g}"
+        for f in ("start_date", "end_date"):
+            if row.get(f):
+                d = parse_date(row[f], order)
+                if d is None:
+                    raise ConnectorError(f"cannot read the date {row[f]!r}; write it as YYYY-MM-DD")
+                row[f] = d.isoformat()
     return rows
+
+
+def number(row: dict[str, str], field: str) -> float:
+    n = parse_number(row[field])
+    if n is None:
+        raise ConnectorError(f"cannot read {field} {row[field]!r}")
+    return n
+
+
+def io_type(v: str) -> str:
+    v = v.strip().lower().replace("_", " ")
+    return next((t for name, t in IO_TYPES.items() if v.startswith(name)), v.upper())
+
+
+def io_sizes(v: str) -> set[str]:
+    return _split(re.sub(r"(?<=\d)\s*[x×*]\s*(?=\d)", "x", v.lower()))
 
 
 def _split(v: str) -> set[str]:
     return {x.strip() for x in re.split(r"[;,|/]", v) if x.strip()}
 
 
+BLANK = ("-", "–", "—", "n/a", "tbc", "tbd")
+NO_CAP = ("none", "no", "no cap", "uncapped", "unlimited")
 ANYWHERE = {"all", "worldwide", "global", "any", "ros"}
 
 
 def _countries(v: str) -> set[str]:
     """IO geos as country codes; 'ALL' / 'worldwide' means untargeted (empty set)."""
-    return {COUNTRY_NAMES.get(x.lower(), x.upper()) for x in _split(v) if x.lower() not in ANYWHERE}
+    return {normalise_country(x) or x for x in _split(v) if x.lower() not in ANYWHERE}
 
 
-def _freq(v: str) -> str:
-    v = v.strip().lower().replace("/", " per ")
-    v = re.sub(r"\bimps?\b|\bimpressions?\b", "", v)
-    return re.sub(r"\s+", " ", v).strip()
+_CAP = re.compile(
+    r"(\d+)\s*x?\s*(?:times|views?|imps?|impressions?)?\s*(?:per|/|every|a|in)\s*"
+    r"(?:(?:user|person|viewer)\s*(?:per|/|every|a)?\s*)?(\d+)?\s*"
+    r"(minute|min|hour|hr|day|week|month|lifetime|pod|stream)"
+)
+_SAME_PERIOD = {(24, "hour"): (1, "day"), (7, "day"): (1, "week"), (60, "minute"): (1, "hour")}
+
+
+def _caps(v: str) -> set[Any]:
+    """``3/day``, ``3 per user per day`` and ``3 per 24 hours`` are the same cap."""
+    out: set[Any] = set()
+    for part in filter(None, (p.strip().lower() for p in re.split(r"[;,]", v))):
+        if part in NO_CAP:
+            continue
+        m = _CAP.fullmatch(part.rstrip("s"))
+        if m is None:
+            out.add(re.sub(r"\s+", " ", part))
+            continue
+        unit = {"min": "minute", "hr": "hour"}.get(m[3], m[3])
+        out.add((int(m[1]), *_SAME_PERIOD.get((int(m[2] or 1), unit), (int(m[2] or 1), unit))))
+    return out
+
+
+ZONES = {
+    "et": "America/New_York",
+    "est": "America/New_York",
+    "edt": "America/New_York",
+    "ct": "America/Chicago",
+    "cst": "America/Chicago",
+    "cdt": "America/Chicago",
+    "mt": "America/Denver",
+    "pt": "America/Los_Angeles",
+    "pst": "America/Los_Angeles",
+    "pdt": "America/Los_Angeles",
+    "cet": "Europe/Berlin",
+    "bst": "Europe/London",
+    "gmt": "UTC",
+}
+
+
+def _same_zone(io_v: str, network: str) -> bool:
+    """Whether both names keep the same clock, summer and winter."""
+    try:
+        zones = [ZoneInfo(ZONES.get(z.strip().lower(), z.strip())) for z in (io_v, network)]
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return io_v == network
+    a, b = ([datetime(2026, m, 15, tzinfo=z).utcoffset() for m in (1, 7)] for z in zones)
+    return a == b
+
+
+def _url(u: str) -> tuple[str, ...]:
+    p = urlsplit(u.strip())
+    return (p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), p.query, p.fragment)
 
 
 def _norm_name(s: str) -> str:
@@ -353,7 +450,7 @@ def _norm_name(s: str) -> str:
 def _match(row: dict[str, str], lines: list[Entity], used: set[str]) -> tuple[Entity | None, str]:
     lid = row.get("line_item_id")
     if lid:
-        hit = next((e for e in lines if e.id == lid), None)
+        hit = next((e for e in lines if e.id.removeprefix("li-") == lid.removeprefix("li-")), None)
         return hit, "id"
     name = row.get("line_name", "")
     exact = [e for e in lines if _norm_name(e.name) == _norm_name(name) and e.id not in used]
@@ -363,6 +460,7 @@ def _match(row: dict[str, str], lines: list[Entity], used: set[str]) -> tuple[En
         ((_score(name, e.name), e) for e in lines if e.id not in used),
         key=lambda x: -x[0],
     )
+    scored = [x for x in scored if same_numbers(name, x[1].name)]  # flight 1 is not flight 2
     if scored and scored[0][0] >= 0.85:
         return scored[0][1], "fuzzy name"
     return None, ""
@@ -370,8 +468,8 @@ def _match(row: dict[str, str], lines: list[Entity], used: set[str]) -> tuple[En
 
 def _trafficked(c: Connector, line: Entity) -> dict[str, Any]:
     a = line.attributes
-    devices: set[str] = set()
-    for uid in a.get("targeted_units") or []:
+    devices = set(a.get("devices") or [])
+    for uid in [] if devices else a.get("targeted_units") or []:
         u = c.entity(uid)
         if u:
             devices |= set(u.attributes.get("devices") or [])
@@ -384,28 +482,34 @@ def _trafficked(c: Connector, line: Entity) -> dict[str, Any]:
         "goal_impressions": a.get("goal_impressions"),
         "cpm": float((a.get("rate") or {}).get("amount") or 0),
         "priority": a.get("line_item_type"),
+        "priority_number": a.get("priority"),
         "geo": {x for x in a.get("countries") or [] if x != "ALL"},
         "devices": devices,
         "sizes": set(a.get("sizes") or []),
         "frequency_cap": a.get("frequency_cap") or "",
-        "click_url": {str(cr.attributes.get("click_url") or "") for cr in creatives},
+        # None: GAM keeps no landing page for that creative, so there is nothing to compare.
+        "click_url": {
+            str(url) for cr in creatives if (url := cr.attributes.get("click_url", "")) is not None
+        },
     }
 
 
 def _compare(field: str, io_v: str, t: dict[str, Any]) -> dict[str, Any] | None:
     tv = t[field]
-    if field in ("start_date", "end_date", "time_zone"):
+    shown: Any = tv
+    if field in ("start_date", "end_date"):
         ok = io_v == tv
-        shown: Any = tv
+    elif field == "time_zone":
+        ok = _same_zone(io_v, tv)
     elif field == "goal_impressions":
-        want = int(float(re.sub(r"[^0-9.]", "", io_v) or 0))
-        ok, shown = want == int(tv or 0), tv
+        ok = round(parse_number(io_v) or 0) == int(tv or 0)
     elif field == "cpm":
-        cpm = float(re.sub(r"[^0-9.]", "", io_v) or 0)
-        ok, shown = abs(cpm - tv) < 0.005, f"{tv:.2f}"
+        ok, shown = abs((parse_number(io_v) or 0) - tv) < 0.005, f"{tv:.2f}"
     elif field == "priority":
-        want_t = IO_TYPES.get(io_v.strip().lower(), io_v.strip().upper())
-        ok, shown = want_t == tv, tv
+        if io_v.strip().isdigit():  # the priority number rather than the line type
+            ok, shown = int(io_v) == t["priority_number"], t["priority_number"]
+        else:
+            ok = io_type(io_v) == tv
     elif field == "geo":
         want_s = _countries(io_v)
         if want_s == tv:
@@ -418,8 +522,20 @@ def _compare(field: str, io_v: str, t: dict[str, Any]) -> dict[str, Any] | None:
             "extra_on_line": sorted(tv - want_s) if tv else ["ALL"],
         }
     elif field in ("devices", "sizes"):
-        want_s = {x.lower() for x in _split(io_v)}
-        have = {x.lower() for x in tv}
+        if field == "sizes":
+            want_s, have = io_sizes(io_v), {x.lower() for x in tv}
+        else:
+            want_s = {normalise_device(x) or x for x in _split(io_v) if x.lower() not in ANYWHERE}
+            have = set(tv)
+            if not have:  # open to every device
+                if not want_s or want_s >= {"desktop", "mobile", "tablet"}:
+                    return None
+                return {
+                    "io": sorted(want_s),
+                    "trafficked": ["ALL"],
+                    "missing_on_line": [],
+                    "extra_on_line": ["ALL"],
+                }
         if want_s == have:
             return None
         return {
@@ -429,9 +545,9 @@ def _compare(field: str, io_v: str, t: dict[str, Any]) -> dict[str, Any] | None:
             "extra_on_line": sorted(have - want_s),
         }
     elif field == "frequency_cap":
-        ok, shown = _freq(io_v) == _freq(str(tv)), tv or "none"
+        ok, shown = _caps(io_v) == _caps(str(tv)), tv or "none"
     elif field == "click_url":
-        bad = sorted(u for u in tv if u != io_v)
+        bad = sorted(u for u in tv if _url(u) != _url(io_v))
         ok, shown = not bad, bad or sorted(tv)
     else:  # pragma: no cover - every aliased field is handled above
         return None
@@ -455,7 +571,7 @@ FIX = {
 
 def qa_against_io(c: Connector, io_text: str) -> dict[str, Any]:
     rows = read_io(io_text)
-    lines = c.entities(EntityType.LINE_ITEM)
+    lines = [e for e in c.entities(EntityType.LINE_ITEM) if e.status not in GONE]
     used: set[str] = set()
     checked = []
     mismatches: list[dict[str, Any]] = []
@@ -544,7 +660,7 @@ def qa_against_io(c: Connector, io_text: str) -> dict[str, Any]:
         "mismatches": mismatches,
         "lines": checked,
         "assumptions": [
-            "Devices on the line are taken from its targeted ad units' devices.",
+            "Devices are the line's device targeting, or else its ad units' devices.",
             "Dates are compared in the network time zone; the IO time_zone column is checked "
             "separately.",
         ],

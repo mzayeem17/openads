@@ -206,7 +206,7 @@ def _raw_id(entity_id: str) -> str:
     return raw
 
 
-def prospective_xml(req: ForecastRequest, tz: str) -> str:
+def prospective_xml(req: ForecastRequest, tz: str, today: date | None = None) -> str:
     """A ``ProspectiveLineItem`` with fields in the WSDL's sequence order."""
     sizes = req.sizes or ["300x250"]
     placeholders = ""
@@ -240,14 +240,22 @@ def prospective_xml(req: ForecastRequest, tz: str) -> str:
             + "".join(f"<targetedLocations><id>{i}</id></targetedLocations>" for i in ids)
             + "</geoTargeting>"
         )
+    # A sponsorship's goal is a daily percentage of the traffic, not an impression count.
+    sponsor = req.line_item_type == "SPONSORSHIP"
     goal = (
-        "<primaryGoal><goalType>LIFETIME</goalType><unitType>IMPRESSIONS</unitType>"
-        f"<units>{req.goal or 1}</units></primaryGoal>"
+        f"<primaryGoal><goalType>{'DAILY' if sponsor else 'LIFETIME'}</goalType>"
+        f"<unitType>IMPRESSIONS</unitType><units>{100 if sponsor else req.goal or 1}</units>"
+        "</primaryGoal>"
+    )
+    start = (
+        "<startDateTimeType>IMMEDIATELY</startDateTimeType>"  # midnight today is in the past
+        if today and req.start <= today
+        else _dt("startDateTime", req.start, 0, 0, tz)
     )
     video = any(s.lower().endswith("v") for s in sizes)
     return (
         "<lineItem><lineItem>"
-        + _dt("startDateTime", req.start, 0, 0, tz)
+        + start
         + _dt("endDateTime", req.end, 23, 59, tz)
         + f"<lineItemType>{escape(req.line_item_type)}</lineItemType>"
         + "<costType>CPM</costType>"
@@ -308,7 +316,7 @@ def parse_forecast(xml_text: str) -> dict[str, Any]:
 
 
 def soap_forecast(
-    c: Any, req: ForecastRequest | None, line_id: str | None = None
+    c: Any, req: ForecastRequest | None, line_id: str | None = None, today: date | None = None
 ) -> dict[str, Any]:
     """Call ForecastService on a live connector (``GamLiveConnector``)."""
     from openads_gam.auth import SCOPE_SOAP
@@ -319,7 +327,7 @@ def soap_forecast(
     else:
         assert req is not None
         method = "getAvailabilityForecast"
-        body = prospective_xml(req, c.timezone) + OPTIONS
+        body = prospective_xml(req, c.timezone, today) + OPTIONS
     c.limiter.acquire("gam:api")
     resp = c._http.post(
         f"{SOAP_BASE}/ForecastService",
@@ -337,7 +345,10 @@ def soap_forecast(
 
 def forecast(c: Connector, req: ForecastRequest, as_of: date) -> dict[str, Any]:
     if hasattr(c, "network_code") and not c.is_demo:
-        f = soap_forecast(c, req)
+        today = as_of + timedelta(days=1)
+        if req.end < today:
+            raise ConnectorError(f"the flight ended on {req.end}; forecasts are for future dates")
+        f = soap_forecast(c, req, today=today)
         names = {e.id: e.name for e in c.entities(EntityType.LINE_ITEM)}
         for x in f["contending"]:
             x["name"] = names.get(x["id"], x["id"])
