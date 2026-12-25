@@ -16,7 +16,7 @@ MAX_BYTES = 2_000_000
 MAX_REDIRECTS = 5
 MAX_SECONDS = 30.0  # for one response, however slowly it arrives
 DEFAULT_TIMEOUT = 5.0
-DEFAULT_UA = f"vast-inspector/{__version__} (+https://github.com/mzayeem17/openads-core-v1/tree/main/packages/vast-inspector)"
+DEFAULT_UA = f"vast-inspector/{__version__} (+https://github.com/mzayeem17/openads-core-v1)"
 
 
 @dataclass
