@@ -23,6 +23,7 @@ from openads_core.connectors.demo.world import (
     DemandFact,
     DemoWorld,
     effect_hour_factor,
+    order_id,
     size_split,
 )
 from openads_core.model import (
@@ -111,6 +112,8 @@ def _filter_keys(dim: Dimension, f: Any) -> set[str]:
         vals.add(f.unit)
     elif dim == Dimension.DEMAND:
         vals.add(f.demand)
+    elif dim == Dimension.ORDER and f.order:
+        vals.add(order_id(f.order))
     return vals
 
 

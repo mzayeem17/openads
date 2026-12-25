@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -42,11 +43,11 @@ def resolve_range(
             return today, today
         if w == "yesterday":
             return yesterday, yesterday
-        if w.startswith("last_") and w.endswith("_days"):
-            n = int(w[5:-5])
+        if (m := re.fullmatch(r"last_(\d{1,4})_days", w)) and (n := int(m[1])):
             return yesterday - timedelta(days=n - 1), yesterday
         if w == "this_month":
-            return today.replace(day=1), yesterday
+            first = today.replace(day=1)
+            return first, max(first, yesterday)
         if w == "last_month":
             first = today.replace(day=1)
             prev_end = first - timedelta(days=1)
@@ -62,8 +63,8 @@ def resolve_range(
         assert r is not None
         return r
     try:
-        s = date.fromisoformat(start) if start else None
-        e = date.fromisoformat(end) if end else None
+        s = (word(start) or (date.fromisoformat(start),))[0] if start else None
+        e = (word(end) or (date.fromisoformat(end),))[-1] if end else None
     except ValueError as exc:
         raise ValueError(f"dates must be {RANGE_WORDS}") from exc
     s = s or e

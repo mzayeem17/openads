@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 FUZZY_MIN = 0.8
+TIE = 0.03
 
 _STOP = {
     "the",
@@ -58,6 +59,12 @@ def norm_name(s: str) -> str:
     return " ".join(words)
 
 
+def same_numbers(a: str, b: str) -> bool:
+    """Flight 1 and Flight 2, or Q3 and Q4, are different items however alike the names are."""
+    da, db = ({w for w in norm_name(x).split() if any(ch.isdigit() for ch in w)} for x in (a, b))
+    return da <= db or db <= da
+
+
 def _similarity(a: str, b: str) -> float:
     na, nb = norm_name(a), norm_name(b)
     if not na or not nb:
@@ -65,6 +72,8 @@ def _similarity(a: str, b: str) -> float:
     if na == nb:
         return 1.0
     ta, tb = set(na.split()), set(nb.split())
+    if not same_numbers(a, b):
+        return 0.0
     # token-set score: how much of the shorter name the longer one covers, blended with order
     overlap = len(ta & tb) / min(len(ta), len(tb))
     seq = SequenceMatcher(None, na, nb).ratio()
@@ -98,11 +107,12 @@ class Matcher:
                     return Match(t, "id_in_text", 0.95)
         if not name:
             return None
-        best: tuple[float, Target] | None = None
-        for t in self.targets:
-            s = _similarity(name, t.name)
-            if best is None or s > best[0]:
-                best = (s, t)
-        if best and best[0] >= FUZZY_MIN:
-            return Match(best[1], "name" if best[0] == 1.0 else "fuzzy_name", best[0])
-        return None
+        scored = sorted(((_similarity(name, t.name), t) for t in self.targets), key=lambda x: -x[0])
+        if not scored or scored[0][0] < FUZZY_MIN:
+            return None
+        best, target = scored[0]
+        # Two items fit about as well: a guess would book one item's numbers on the other.
+        rivals = [t for s, t in scored[1:] if t.type == target.type and best - s < TIE]
+        if rivals:
+            return None
+        return Match(target, "name" if best == 1.0 else "fuzzy_name", best)

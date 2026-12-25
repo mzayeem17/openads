@@ -17,6 +17,7 @@ from openads_core.reconcile.escalation import escalation_note
 from openads_core.reconcile.importer import PartnerTable, read_partner_report
 from openads_core.reconcile.match import Matcher, Target
 
+DOLLARS = {"USD", "CAD", "AUD", "SGD", "MXN"}
 DIMS = ("date", "device", "country")
 DEMAND_TYPES = {
     EntityType.LINE_ITEM: Dimension.DEMAND,
@@ -216,6 +217,15 @@ def prepare(
     entity: str | None = None,
 ) -> Prepared:
     matcher = Matcher(side.targets)
+    same_money = table.currency in (None, side.currency) or (
+        table.dollar_sign and side.currency in DOLLARS
+    )
+    if not same_money:
+        # Euros and dollars cannot be compared; a rate would be a guess.
+        side.notes.append(
+            f"The partner report is in {table.currency} and the ad server in {side.currency}, so "
+            "its spend was left out: only impressions are compared, and billing uses our CPM."
+        )
     dims = tuple(
         d
         for d in DIMS
@@ -269,7 +279,7 @@ def prepare(
         c = ledger[k]
         c.theirs += r.impressions
         for attr, val in (
-            ("theirs_spend", r.spend),
+            ("theirs_spend", r.spend if same_money else None),
             ("theirs_viewable", r.viewable),
             ("theirs_measured", r.measured),
             ("theirs_ivt", r.ivt),
@@ -549,5 +559,6 @@ def reconcile_billing(
             "Where the partner report has no spend column, its revenue is estimated as ad-server "
             "revenue × partner / ad-server impressions (same CPM).",
             "Months are calendar months of the report dates; the period may cover part of a month.",
+            *p.side.notes,
         ],
     }

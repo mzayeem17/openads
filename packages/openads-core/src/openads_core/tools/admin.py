@@ -31,6 +31,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
             sites = c.entities(EntityType.SITE)
             units = c.entities(EntityType.AD_UNIT) + c.entities(EntityType.SUPPLY_TAG)
             routers = c.entities(EntityType.SUPPLY_ROUTER)
+            names = {u.id: u.name for u in units}
             tree: list[dict[str, Any]] = []
             for s in sites:
                 children = [
@@ -53,18 +54,33 @@ def build(rt: Runtime) -> list[ToolSpec]:
                         "units": children,
                     }
                 )
+            # Live GAM has no sites, only ad units inside ad units.
+            known = {s.id for s in sites}
+            loose = [
+                {
+                    "id": u.id,
+                    "name": u.name,
+                    "parent": names.get(u.parent_id or ""),
+                    "sizes": u.attributes.get("sizes") or None,
+                }
+                for u in units
+                if u.parent_id not in known
+            ]
             out.append(
                 {
                     "platform": c.platform.value,
                     "account": c.account_name,
                     "sites": tree,
+                    "units_without_site": loose,
                     "supply_routers": [
                         {"id": r.id, "name": r.name, "supply_tags": r.attributes.get("supply_tags")}
                         for r in routers
                     ],
                 }
             )
-        n = sum(len(s["units"]) for a in out for s in a["sites"])
+        n = sum(
+            len(a["units_without_site"]) + sum(len(s["units"]) for s in a["sites"]) for a in out
+        )
         return {
             "verdict": f"{n} ad units / supply tags across {len(out)} account(s).",
             "accounts": out,

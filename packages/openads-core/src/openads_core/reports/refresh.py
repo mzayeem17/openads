@@ -7,15 +7,14 @@ only help if the page earns more without weakening the inventory.
 
 from __future__ import annotations
 
-import csv
-import io
 import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from openads_core.reconcile.importer import ReportImportError, _sniff, load_text, parse_number
+from openads_core.files import csv_rows
+from openads_core.reconcile.importer import ReportImportError, load_text, parse_number
 
 COLUMNS: dict[str, tuple[str, ...]] = {
     "group": ("test group", "test_group", "group", "variant", "arm", "period", "phase", "cohort"),
@@ -161,7 +160,7 @@ def read_test(source: str) -> TestTable:
     text = load_text(source).lstrip("﻿")
     if not text.strip():
         raise ReportImportError("the report is empty")
-    raw = [r for r in csv.reader(io.StringIO(text), _sniff(text)) if any(c.strip() for c in r)]
+    raw = csv_rows(text)
     hi = next((i for i, r in enumerate(raw[:30]) if len(_columns(r)) >= 3), None)
     if hi is None:
         raise ReportImportError(
@@ -214,15 +213,20 @@ def analyse(table: TestTable, change: str = "the change") -> dict[str, Any]:
     pv = table.has_page_views
     groups: dict[str, Agg] = defaultdict(Agg)
     levels: dict[str, Agg] = defaultdict(Agg)
+    names = list(dict.fromkeys(r.get("group") or "all" for r in table.rows))
+    views: dict[tuple[str, str], dict[str, float]] = defaultdict(lambda: defaultdict(float))
     for r in table.rows:
         g = r.get("group") or "all"
         groups[g].add(r)
-        if table.has_refresh:
-            lvl = str(r.get("refresh") or "0")
-            if not table.has_group or g != _control(sorted(groups)):
-                levels[lvl].add(r)
+        lvl = str(r.get("refresh") or "0")
+        views[g, r.get("date") or ""][lvl] += r.get("page_views", 0.0)
+        if table.has_refresh and (len(names) < 2 or g != _control(names)):
+            levels[lvl].add(r)
+    for g, a in groups.items():
+        # The same page views are often repeated on the row of every refresh level: count them once.
+        a.page_views = sum(max(by.values()) for (name, _), by in views.items() if name == g)
     if table.has_group and len(groups) >= 2:
-        ctrl = _control(list(groups))
+        ctrl = _control(names)
         tests = [g for g in groups if g != ctrl]
     else:
         ctrl, tests = None, []

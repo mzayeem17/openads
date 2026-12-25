@@ -12,11 +12,12 @@ The landscape comes from one of two places:
 
 from __future__ import annotations
 
-import csv
-import io
 import math
 import re
 from dataclasses import dataclass, field
+from itertools import zip_longest
+
+from openads_core.files import csv_rows
 
 #: Spread of prices around a demand source's average eCPM (log scale) when no bid report is given.
 DEFAULT_SIGMA = 0.45
@@ -164,6 +165,8 @@ def _fit_mu(ecpm: float, floor: float, sigma: float) -> float:
 
 
 _NUM = re.compile(r"-?\d+(?:[.,]\d+)?")
+_PRICE = re.compile(r"\d+(?:\.\d+)?")  # no sign: the dash in "1.00-1.50" separates two prices
+_UP_TO = re.compile(r"^\s*(?:<|≤|under|below|up to|less than)", re.I)
 _BAND_COLS = (
     "bid range",
     "bid_range",
@@ -185,7 +188,8 @@ def parse_bid_report(text: str) -> tuple[list[Band], list[str]]:
     """Read a bid-range export: one row per price band with bids and, where the report has them,
     winning bids or impressions and revenue. Band labels like "1.00 - 1.50", "$2-$3" or "10+" work."""
     notes: list[str] = []
-    rows = list(csv.DictReader(io.StringIO(text.lstrip("﻿"))))
+    header, *body = csv_rows(text) or [[]]
+    rows = [dict(zip_longest(header, r[: len(header)], fillvalue="")) for r in body]
     if not rows:
         raise ValueError("the bid report has no rows")
     cols = {(k or "").strip().lower(): k for k in rows[0]}
@@ -199,9 +203,10 @@ def parse_bid_report(text: str) -> tuple[list[Band], list[str]]:
         raise ValueError("the bid report needs a bids column or an impressions / wins column")
     merged: dict[tuple[float, float], Band] = {}
     for r in rows:
-        nums = [
-            float(n.replace(",", ".")) for n in _NUM.findall((r[band_col] or "").replace(",", ""))
-        ]
+        label = re.sub(r",(?=\d{3}(?!\d))", "", r[band_col] or "").replace(",", ".")
+        nums = [float(n) for n in _PRICE.findall(label)]
+        if len(nums) == 1 and _UP_TO.match(label):
+            nums.insert(0, 0.0)
         if not nums:
             continue
         low = nums[0]

@@ -12,6 +12,8 @@ is on another machine, so nothing is read from disk unless that folder is set.
 
 from __future__ import annotations
 
+import csv
+import io
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -85,3 +87,18 @@ def read_input(source: str, suffixes: Iterable[str] = TABLES, *, max_bytes: int 
     return require(Path(source.strip()), suffixes, max_bytes=max_bytes).read_text(
         encoding="utf-8-sig", errors="replace"
     )
+
+
+def csv_rows(text: str) -> list[list[str]]:
+    """Rows of a pasted or exported table, any delimiter or line ending, without the blank rows."""
+    head = "\n".join(text.splitlines()[:20])
+    try:
+        delimiter = csv.Sniffer().sniff(head, delimiters=",\t;|").delimiter
+    except csv.Error:
+        delimiter = max(",\t;|", key=head.count)
+    lines = io.StringIO(text.lstrip("\ufeff"), newline=None)
+    try:
+        rows = list(csv.reader(lines, delimiter=delimiter, skipinitialspace=True))
+    except csv.Error as exc:
+        raise ValueError(f"the table cannot be read: {exc}") from exc
+    return [r for r in rows if any(c.strip() for c in r)]

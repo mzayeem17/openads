@@ -44,6 +44,9 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "src/openads_core/analysis/floors.py" = ["E501"]
 "src/openads_core/tools/floors.py" = ["E501"]
 "tests/test_floors.py" = ["E501"]
+"tests/test_cases.py" = ["E501"]
+"tests/worlds.py" = ["E501"]
+"tests/test_properties.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -65,6 +68,7 @@ branch = true
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.179.0",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",

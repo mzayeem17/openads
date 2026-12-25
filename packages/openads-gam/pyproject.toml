@@ -47,6 +47,12 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 # Entity names use en/em dashes on purpose (that is how ad-ops names look).
 ignore = ["RUF001", "RUF002", "RUF003"]
 
+[tool.ruff.lint.per-file-ignores]
+# One case per line reads better than wrapped tables.
+"tests/gam_world.py" = ["E501"]
+"tests/test_cases.py" = ["E501"]
+"tests/test_properties.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.11"
 strict = true
@@ -67,6 +73,7 @@ branch = true
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.179.0",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
