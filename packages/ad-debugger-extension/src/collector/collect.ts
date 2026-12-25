@@ -345,7 +345,11 @@ function elementOf(
     info: {
       found: true,
       visible:
-        rect.width > 0 && rect.height > 0 && style?.display !== "none" && style?.visibility !== "hidden",
+        rect.width > 0 &&
+        rect.height > 0 &&
+        style?.display !== "none" &&
+        style?.visibility !== "hidden" &&
+        safe(() => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }), true),
       width: Math.round(rect.width),
       height: Math.round(rect.height),
       top: Math.round(rect.top + (win.scrollY || 0)),
@@ -692,6 +696,7 @@ function gpp(d: Any): GppSnapshot {
       if (!part || typeof part !== "object") continue;
       for (const [k, v] of Object.entries(part as Record<string, unknown>)) {
         if (/OptOut$/.test(k) && typeof v === "number") fields[k] = v;
+        if (k === "Gpc" && v === true) fields[k] = 1; // the browser's own opt-out signal
       }
     }
     if (Object.keys(fields).length) optOuts[section] = fields;
@@ -739,7 +744,9 @@ function attribute(
       if (!node || !src.previous || !src.current) continue;
       // 1. The slot's own element (or something in it) moved or changed size.
       if (node === el || safe(() => el.contains(node), false)) {
-        return { slot: id, slotResized: Math.abs(src.previous.height - src.current.height) > 1 };
+        // Moved but the same height: something above pushed it, so the slot is not the cause.
+        if (Math.abs(src.previous.height - src.current.height) > 1) return { slot: id, slotResized: true };
+        continue;
       }
       const below = safe(() => !!(el.compareDocumentPosition(node) & 4 /* FOLLOWING */), false);
       if (!below) continue;

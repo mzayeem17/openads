@@ -67,3 +67,43 @@ describe("ad-debugger CLI", () => {
     expect(() => parseSnapshot(JSON.stringify({ ...s, page: undefined }))).toThrow(/incomplete/);
   });
 });
+
+describe("damaged snapshots", () => {
+  /** Every place in the snapshot, replaced in turn by each kind of junk. */
+  function* damaged(root: unknown): Generator<string> {
+    const walk = function* (node: unknown): Generator<string> {
+      if (!node || typeof node !== "object") return;
+      const box = node as Record<string, unknown>;
+      for (const key of Object.keys(box)) {
+        const before = box[key];
+        for (const junk of [null, 7, "x", [], {}, [null], { a: null }]) {
+          box[key] = junk;
+          yield JSON.stringify(root);
+        }
+        box[key] = before;
+        yield* walk(before);
+      }
+    };
+    yield* walk(root);
+  }
+
+  it("never crash the command line, and are never called healthy when they cannot be read", () => {
+    const s = demoSnapshot("broken");
+    s.gpt!.slots = s.gpt!.slots.slice(0, 1);
+    s.page.shifts = s.page.shifts.slice(0, 1);
+    s.prebid[0]!.auctions[0]!.units = s.prebid[0]!.auctions[0]!.units.slice(0, 1);
+    let n = 0;
+    for (const text of damaged(s)) {
+      const out: string[] = [];
+      const code = run(["report", "s.json"], {
+        out: (t) => out.push(t),
+        err: () => undefined,
+        read: () => text,
+      });
+      n += 1;
+      if (code === 2) expect(out).toEqual([]);
+      else expect(out.join("")).toContain("# Ad debug report");
+    }
+    expect(n).toBeGreaterThan(500);
+  });
+});

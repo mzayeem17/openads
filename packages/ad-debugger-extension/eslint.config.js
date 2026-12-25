@@ -8,7 +8,7 @@ export default tseslint.config(
   {
     files: ["scripts/**/*.mjs"],
     languageOptions: {
-      // chrome and navigator appear in functions that Playwright runs inside the browser.
+      // chrome, navigator, window and document appear in functions that Playwright runs inside the browser.
       globals: {
         console: "readonly",
         process: "readonly",
@@ -16,6 +16,10 @@ export default tseslint.config(
         URL: "readonly",
         chrome: "readonly",
         navigator: "readonly",
+        window: "readonly",
+        document: "readonly",
+        fetch: "readonly",
+        Buffer: "readonly",
       },
     },
   },

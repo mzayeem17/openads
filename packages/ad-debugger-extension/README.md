@@ -158,6 +158,7 @@ npm run lint
 npm test               # unit tests (vitest + happy-dom), no browser
 npm run coverage
 npm run e2e            # opt-in: the real extension in Playwright's Chromium (npx playwright install chromium)
+npm run e2e:real       # opt-in, needs the internet: known answers on real GPT, Prebid.js and IAB consent code
 npm run e2e:toolbar    # the real toolbar click on the extension as shipped (Puppeteer; CI runs it)
 npm run package        # zips dist/extension
 ```
