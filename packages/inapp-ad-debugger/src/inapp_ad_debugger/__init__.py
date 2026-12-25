@@ -1,6 +1,6 @@
 """Read a proxy capture of a mobile app and explain its ad requests: SDKs, waterfall, bids, IDs, consent."""
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 from inapp_ad_debugger.appads import store_url
 from inapp_ad_debugger.capture import CaptureError, load_capture

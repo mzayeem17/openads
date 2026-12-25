@@ -3,7 +3,7 @@
 Part of OpenAds by Zayeem.
 """
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 from vast_inspector.errors import explain_error
 from vast_inspector.inspector import inspect_tag, inspect_xml

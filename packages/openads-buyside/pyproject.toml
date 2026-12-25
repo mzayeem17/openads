@@ -1,6 +1,6 @@
 [project]
 name = "openads-buyside"
-version = "0.1.3"
+version = "0.1.4"
 description = "OpenAds Buy Side — an MCP server for programmatic buyers: supply path audits, DSP campaign health, cross-side deal debugging and Google Ads waste, with a publisher's eye."
 readme = "README.md"
 license = "MIT"
@@ -12,8 +12,8 @@ classifiers = [
     "Topic :: Office/Business",
 ]
 dependencies = [
-    "openads-core",
-    "adstxt-manager",
+    "openads-core>=0.1.4",
+    "adstxt-manager>=0.1.5",
     "schain-validator",
     "httpx==0.29.0",
     "mcp==2.3.0",
