@@ -26,7 +26,7 @@ describe("ad-debugger CLI", () => {
     expect(cli(["help"]).code).toBe(0);
   });
 
-  it("prints the version", () => expect(cli(["--version"]).out).toBe("0.1.0"));
+  it("prints the version", () => expect(cli(["--version"]).out).toBe("0.1.1"));
 
   it("demo: exit 1 for the broken page, 0 for the healthy one", () => {
     const broken = cli(["demo"]);

@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.1 (2026-12-26)
+
+Fixes found by running it on 135 pages in real Chrome with Google's ad tag, Prebid.js and the IAB consent libraries.
+
+- A failed or blocked ad request is reported as "no response", not as an empty slot.
+- Prebid key-values that were never set are reported even when another ad filled the slot.
+- Fully transparent slots no longer count as visible.
+- A slot pushed down by the page is no longer blamed for the layout shift.
+- A consent tool that does not answer is no longer also reported as missing.
+- The browser's opt-out signal (GPC) and a US Privacy opt-out are taken into account.
+- The command line gives a clear message for a damaged snapshot file.
+
 ## v0.1.0 (2026-12-07)
 
 First release.

@@ -15,7 +15,7 @@ The screenshots show the built-in demo page. Every name, ID and price on it is f
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.0 · Manifest V3 · Only reads the page: no credentials, no network requests, no telemetry
+> v0.1.1 · Manifest V3 · Only reads the page: no credentials, no network requests, no telemetry
 
 ## Why this exists
 
@@ -56,6 +56,8 @@ Then:
 3. Click the **Ad Debugger** toolbar icon (pin it from the puzzle-piece menu first). The side panel opens.
 4. Click **Record from page load**. The page reloads and the panel lists what is wrong.
 5. Click **Copy debug report** and paste it anywhere.
+
+To skip the build, download the zip from the [latest release](https://github.com/mzayeem17/openads/releases/tag/ad-debugger-extension-v0.1.1), unzip it and load that folder.
 
 No browser at hand? The same report comes from the command line:
 
