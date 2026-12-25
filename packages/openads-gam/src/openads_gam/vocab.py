@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from openads_core.model import Dimension, MetricRow
+from openads_core.model import DEMAND_DIMENSIONS, Dimension, MetricRow
 
 # Unified dimension → GAM dimension shown in rows (names, so answers read well).
 DIM_TO_GAM: dict[Dimension, str] = {
@@ -46,7 +46,26 @@ SUPPLY_METRICS = [
 DEMAND_METRICS = [m for m in SUPPLY_METRICS if m != "AD_REQUESTS"]
 # Open Bidding / mediation partners report their own callouts and bids.
 PARTNER_METRICS = [*DEMAND_METRICS, "YIELD_GROUP_CALLOUTS", "YIELD_GROUP_BIDS"]
-MONEY_METRICS = frozenset({"REVENUE", "AVERAGE_ECPM", "YIELD_GROUP_ESTIMATED_REVENUE"})
+# By hour GAM refuses REVENUE, but accepts its parts (all but cost-per-day bookings).
+HOURLY_REVENUE = [
+    "AD_SERVER_REVENUE_WITHOUT_CPD",
+    "AD_EXCHANGE_PLUS_YIELD_GROUP_REVENUE",
+    "ADSENSE_REVENUE",
+]
+MONEY_METRICS = frozenset(
+    {"REVENUE", "AVERAGE_ECPM", "YIELD_GROUP_ESTIMATED_REVENUE", *HOURLY_REVENUE}
+)
+
+
+def metrics_for(used: set[Dimension]) -> list[str]:
+    """The metrics GAM accepts next to these dimensions (checked on a live network, 2026-12-25)."""
+    per_line = {Dimension.DEMAND, Dimension.ORDER, Dimension.ADVERTISER, Dimension.AD_SIZE}
+    if Dimension.HOUR in used:
+        return ["IMPRESSIONS", "CLICKS", *HOURLY_REVENUE]
+    if Dimension.DEMAND_PARTNER in used:
+        return DEMAND_METRICS if used & {*per_line, Dimension.SITE} else PARTNER_METRICS
+    return DEMAND_METRICS if used & (DEMAND_DIMENSIONS | per_line) else SUPPLY_METRICS
+
 
 UNSUPPORTED = {
     Dimension.FORMAT: "GAM has no display/video/CTV dimension; filter by ad unit instead.",

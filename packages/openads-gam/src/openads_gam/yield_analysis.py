@@ -237,11 +237,16 @@ def unfilled(
     network_fill = total.fill_rate or 0.0
     unfilled_total = total.unfilled_impressions or 0.0
     out: dict[str, Any] = {}
+    unknown: list[str] = []
     worst: list[tuple[int, str, str, dict[str, Any]]] = []
     for name in by:
         dim = UNFILLED_DIMS[name]
         rows: list[dict[str, Any]] = []
-        for r in _report(c, start, end, [dim], filters):
+        found = _report(c, start, end, [dim], filters)
+        if found and not any(r.requests for r in found):  # live GAM has none by ad size
+            unknown.append(f"GAM does not split ad requests by {name.replace('_', ' ')}.")
+            found = []
+        for r in found:
             u = r.unfilled_impressions or 0.0
             # Unfilled beyond what this slice would have at the network's fill rate.
             excess = u - r.requests * (1 - network_fill)
@@ -279,6 +284,7 @@ def unfilled(
             "overall fill rate; sorted by it, so the top row is where fill is worst, not just "
             "where traffic is biggest.",
             "Video and display fill very differently; pass format to compare like with like.",
+            *unknown,
         ],
     }
 

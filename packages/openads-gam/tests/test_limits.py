@@ -150,3 +150,32 @@ def test_refresh_names_what_it_found() -> None:
 
 def test_days_in_a_request() -> None:
     assert fc.ForecastRequest([], date(2026, 11, 1), date(2026, 11, 30)).days == 30
+
+
+@pytest.mark.parametrize(
+    "tool", ["publisher_scorecard", "gam_unfilled_analysis", "diagnose_revenue_drop"]
+)
+def test_tools_only_ask_gam_for_reports_it_accepts(tool: str) -> None:
+    """These three got HTTP 400 on a live network; ``gam_contract.refused`` now knows why."""
+    w = Net()
+    unit = w.unit("Contoso/Home")
+    lid = w.line("A", w.order("O", "Adatum"), [unit], start=-60, end=30)
+    w.traffic(unit, 10_000, days=(-60, 0))
+    w.serve(lid, unit, 8_000, days=(-60, -1))
+    w.serve(lid, unit, 800, days=(0, 0))
+    steady = w.unit("Fabrikam/Home")
+    w.traffic(steady, 10_000, days=(-60, 0))
+    w.serve(
+        w.line("B", w.order("P", "Fabrikam"), [steady], start=-60, end=30),
+        steady,
+        8_000,
+        days=(-60, 0),
+    )
+    out = w.call(tool)
+    if tool == "gam_unfilled_analysis":
+        assert out["breakdowns"]["ad_size"] == []
+        assert "GAM does not split ad requests by ad size." in out["notes"]
+    if tool == "diagnose_revenue_drop":
+        assert "The drop is in Contoso" in out["verdict"]
+        hours = w.call("run_report", dimensions=["hour"], start_date="yesterday")["rows"]
+        assert [(h["hour"], h["revenue"]["amount"]) for h in hours] == [("12", 88.0)]

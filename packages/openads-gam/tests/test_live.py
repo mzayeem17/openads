@@ -660,7 +660,7 @@ def test_native_report(gam: GamLiveConnector, fake: FakeGam) -> None:
         date(2026, 12, 5),
         ["DEVICE_CATEGORY_NAME"],
         ["AD_REQUESTS", "IMPRESSIONS", "REVENUE", "CLICKS", "CTR", "AVERAGE_ECPM"],
-        {"LINE_ITEM_NAME": ["Contoso"]},
+        {"SITE": ["contoso.example"]},
         interval="day",
     )
     assert fake.created[0]["dimensions"] == ["DATE", "DEVICE_CATEGORY_NAME"]

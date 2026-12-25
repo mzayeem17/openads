@@ -24,6 +24,7 @@ from openads_core.server import all_tools
 from openads_gam import forecast as fc
 from openads_gam.live import GamLiveConnector
 from openads_gam.product import PRODUCT
+from openads_gam.vocab import HOURLY_REVENUE
 
 END = date(2026, 11, 18)  # a Wednesday; "yesterday" for the tools
 N = "networks/1234"
@@ -257,7 +258,8 @@ class Net:
         return [{"dimensionValues": [{"intValue": v} if d in ("DATE", "HOUR") else {"stringValue": v}
                                      for d, v in zip(dims, key, strict=True)],
                  "metricValueGroups": [{"primaryValues": [
-                     {"doubleValue": t["revenue"]} if m == "REVENUE"
+                     {"doubleValue": t["revenue"]} if m in ("REVENUE", "AD_SERVER_REVENUE_WITHOUT_CPD")
+                     else {"doubleValue": 0.0} if m in HOURLY_REVENUE
                      else {"intValue": str(round(t[COUNTS.get(m, "requests")]))} for m in metrics]}]}
                 for key, t in sums.items()]  # fmt: skip
 

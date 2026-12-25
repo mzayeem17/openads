@@ -30,7 +30,6 @@ import httpx
 from openads_core.cache import RateLimiter, ReportCache
 from openads_core.connectors.base import Connector, ConnectorError, UnsupportedError
 from openads_core.model import (
-    DEMAND_DIMENSIONS,
     ChangeEvent,
     Dimension,
     Entity,
@@ -49,12 +48,12 @@ from openads_core.model import (
 from openads_gam.auth import SCOPE_ADMANAGER
 from openads_gam.live_writes import PERCENT_GOAL_TYPES, WRITE_ROUTES
 from openads_gam.vocab import (
-    DEMAND_METRICS,
     DIM_TO_GAM,
     ID_TWIN,
-    PARTNER_METRICS,
+    MONEY_METRICS,
     SUPPLY_METRICS,
     UNSUPPORTED,
+    metrics_for,
     report_value,
 )
 
@@ -773,11 +772,7 @@ class GamLiveConnector(Connector):
                 vals = self._with_children(vals)
             filters.append(self._filter(DIM_TO_GAM[d], vals))
         used = set(query.dimensions) | set(query.filters)
-        demand_level = bool(DEMAND_DIMENSIONS & used)
-        if Dimension.DEMAND_PARTNER in used:
-            metrics = PARTNER_METRICS
-        else:
-            metrics = DEMAND_METRICS if demand_level else SUPPLY_METRICS
+        metrics = metrics_for(used)
         definition = self._definition(query.start_date, query.end_date, dims, metrics, filters)
         raw, cached = self._run(definition)
         rows = []
@@ -797,7 +792,10 @@ class GamLiveConnector(Connector):
                     dimensions=dvals,
                     requests=_num(r.get("AD_REQUESTS", r.get("YIELD_GROUP_CALLOUTS"))),
                     impressions=_num(r.get("IMPRESSIONS")),
-                    revenue=Money(amount=_num(r.get("REVENUE")), currency=self.currency),
+                    revenue=Money(
+                        amount=sum(_num(r.get(m)) for m in metrics if m in MONEY_METRICS),
+                        currency=self.currency,
+                    ),
                     bids=_num(r.get("YIELD_GROUP_BIDS")),
                     clicks=_num(r.get("CLICKS")),
                     measurable_impressions=_num(r.get("ACTIVE_VIEW_MEASURABLE_IMPRESSIONS")),
@@ -810,11 +808,13 @@ class GamLiveConnector(Connector):
                 same.setdefault(tuple(row.dimensions.values()), []).append(row)
             rows = [sum_rows(g, g[0].dimensions) for g in same.values()]
         notes = []
-        if demand_level and Dimension.DEMAND_PARTNER not in used:
+        if not {"AD_REQUESTS", "YIELD_GROUP_CALLOUTS"} & set(metrics):
             notes.append(
-                "GAM does not split ad requests by line item, order or advertiser, so fill rate "
-                "is not available at this level."
+                "GAM does not split ad requests by line item, order, advertiser, ad size or hour, "
+                "so fill rate is not available at this level."
             )
+        if Dimension.HOUR in used:
+            notes.append("Hourly revenue leaves out cost-per-day bookings.")
         return Report(
             platform=self.platform,
             account_id=self.account_id,

@@ -98,6 +98,32 @@ def problems(schema: dict[str, Any], value: Any, at: str, sent: bool) -> list[st
     return []
 
 
+PER_LINE = {"LINE_ITEM_NAME", "LINE_ITEM_ID", "ORDER_NAME", "ORDER_ID", "ADVERTISER_NAME", "ADVERTISER_ID",
+            "RENDERED_CREATIVE_SIZE"}  # fmt: skip
+
+
+def refused(report: dict[str, Any]) -> list[str]:
+    """Metrics GAM answers with HTTP 400 next to these dimensions. The API definition does not say so;
+    each pair was tried on a live test network on 2026-12-25."""
+    dims = {
+        *report["dimensions"],
+        *(f["fieldFilter"]["field"]["dimension"] for f in report["filters"]),
+    }
+    no = set()
+    if dims & PER_LINE or "YIELD_GROUP_BUYER_NAME" in dims:
+        no |= {"AD_REQUESTS"}
+    if dims & (PER_LINE | {"SITE"}):
+        no |= {"YIELD_GROUP_CALLOUTS", "YIELD_GROUP_BIDS"}
+    if "HOUR" in dims:
+        no |= {
+            "AD_REQUESTS",
+            "REVENUE",
+            "ACTIVE_VIEW_MEASURABLE_IMPRESSIONS",
+            "ACTIVE_VIEW_VIEWABLE_IMPRESSIONS",
+        }
+    return [f"GAM refuses {m} by {sorted(dims)}" for m in report["metrics"] if m in no]
+
+
 def check(request: httpx.Request, response: httpx.Response) -> httpx.Response:
     """Fail the test if a call or its fake answer does not fit the API definition."""
     if request.url.host != "admanager.googleapis.com":  # forecasts use the older SOAP API
@@ -110,7 +136,10 @@ def check(request: httpx.Request, response: httpx.Response) -> httpx.Response:
     if request.content:
         assert method["request"], f"{key} takes no body"
         ref = {"$ref": method["request"]}
-        bad += problems(ref, json.loads(request.content), "request", sent=True)
+        body = json.loads(request.content)
+        bad += problems(ref, body, "request", sent=True)
+        if response.status_code == 200 and "reportDefinition" in body:
+            bad += refused(body["reportDefinition"])
     if response.status_code == 200:
         bad += problems({"$ref": method["response"]}, response.json(), "response", sent=False)
     assert not bad, f"{key} does not match Google's API:\n" + "\n".join(bad)
