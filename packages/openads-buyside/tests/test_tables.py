@@ -7,7 +7,7 @@ import pytest
 
 from openads_buyside import gads
 from openads_buyside.exchanges import exchange_domain, is_domain, site_domain
-from openads_buyside.tables import TableError, date_order, day, micros, norm, num, read_table
+from openads_buyside.tables import TableError, day, micros, norm, num, read_table
 
 ALIASES = {
     "site": ("app url", "site"),
@@ -88,11 +88,14 @@ def test_missing_column_lists_what_was_found() -> None:
 
 
 def test_dates() -> None:
-    rows = [{"date": "31/01/2027"}, {"date": "2027-01-05"}]
-    assert date_order(rows) == "dmy"
-    assert day(rows[0], "date", "dmy").isoformat() == "2027-01-31"  # type: ignore[union-attr]
-    assert date_order([{"date": "01/02/2027"}]) == "mdy"
-    assert day({"date": "nonsense"}) is None
+    def days(*cells: str) -> list[str]:
+        text = "Date,Impressions\n" + "".join(f"{c},1\n" for c in cells)
+        aliases = {"date": ("date",), "impressions": ("impressions",)}
+        return [r["date"] for r in read_table(text, aliases).rows]
+
+    assert days("31/01/2027", "2027-01-05") == ["2027-01-31", "2027-01-05"]
+    assert days("01/02/2027") == ["2027-01-02"]
+    assert days("nonsense") == ["nonsense"] and day({"date": "nonsense"}) is None
 
 
 def test_files_are_read_but_not_secrets(tmp_path: Path) -> None:

@@ -19,7 +19,7 @@ from openads_core.tools.base import ToolSpec, money
 
 from openads_buyside import demo
 from openads_buyside.exchanges import site_domain
-from openads_buyside.tables import Aliases, Table, num, read_table
+from openads_buyside.tables import Aliases, Table, money_unit, num, read_table
 
 OFFICIAL_MCP = "https://github.com/googleads/google-ads-mcp"
 
@@ -193,21 +193,10 @@ RISKY_TLDS = (
     ".cfd",
     ".sbs",
 )
-MFA_WORDS = (
-    "quiz",
-    "viral",
-    "buzz",
-    "trend",
-    "gossip",
-    "celeb",
-    "listicle",
-    "top10",
-    "clickbait",
-    "slideshow",
-    "wallpaper",
-    "horoscope",
-    "lyrics",
-    "memes",
+# Whole ideas, not letters: "celebration", "antiviral" and "trendline" are other words.
+MFA_WORDS = re.compile(
+    r"quiz|(?<!anti)viral|buzz|trend(s|ing)?(?![a-z])|gossip|celeb(?!rat)|listicle|top10|clickbait"
+    r"|slideshow|wallpaper|horoscope|lyrics|memes"
 )
 APP_WORDS = (
     "game",
@@ -290,13 +279,21 @@ def queries(days: int = 30, pmax_campaign_id: str | None = None) -> dict[str, An
     }
 
 
+def _words(term: str) -> list[str]:
+    """The words of a search in any script; Google reads most punctuation as a space."""
+    return re.findall(r"[^\s\-/,.!?+\"()\[\]:;|]+", term.lower())
+
+
 def _ngrams(term: str) -> set[str]:
-    words = [
-        w for w in re.findall(r"[a-z0-9']+", term.lower()) if w not in STOPWORDS and len(w) > 1
-    ]
-    grams = set(words)
-    grams.update(f"{a} {b}" for a, b in itertools.pairwise(words))
-    return grams
+    """Words, and pairs that stand next to each other: a phrase negative matches nothing else."""
+    words = _words(term)
+    telling = {w for w in words if w not in STOPWORDS and len(w) > 1}
+    pairs = itertools.pairwise(words)
+    return telling | {f"{a} {b}" for a, b in pairs if a in telling and b in telling}
+
+
+def _blocks(negative: str, term: str) -> bool:
+    return f" {negative} " in f" {' '.join(_words(term))} "
 
 
 def search_term_waste(
@@ -309,24 +306,24 @@ def search_term_waste(
     top: int = 40,
 ) -> dict[str, Any]:
     terms: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    excluded: set[str] = set()
+    excluded: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     for row in table.rows:
         term = row.get("term", "").strip().lower()
         if not term:
             continue
-        if "exclud" in row.get("status", "").lower():
-            excluded.add(term)
-        t = terms[term]
+        # Excluded in one campaign, a term can still spend in another.
+        t = (excluded if "exclud" in row.get("status", "").lower() else terms)[term]
         t["clicks"] += num(row, "clicks")
         t["impressions"] += num(row, "impressions")
         t["cost"] += _cost(row)
         t["conversions"] += num(row, "conversions")
         t["value"] += num(row, "value")
-    if not terms:
+    everything = [*terms.values(), *excluded.values()]
+    if not everything:
         raise ValueError("the report has no search terms")
-    spend = sum(t["cost"] for t in terms.values())
-    clicks = sum(t["clicks"] for t in terms.values())
-    conv = sum(t["conversions"] for t in terms.values())
+    spend = sum(t["cost"] for t in everything)
+    clicks = sum(t["clicks"] for t in everything)
+    conv = sum(t["conversions"] for t in everything)
     avg_cpa = spend / conv if conv else None
     weight = "cost" if has_cost and spend > 0 else "clicks"
     total = spend if weight == "cost" else clicks
@@ -353,7 +350,8 @@ def search_term_waste(
     brands = tuple(b.strip().lower() for b in brand_terms if b.strip())
 
     def is_brand(text: str) -> bool:
-        return any(b in text for b in brands)
+        # A short name must stand alone ("ada" is not in "canada"); a longer one may be run together.
+        return any(b in text if len(b) > 4 else _blocks(b, text) for b in brands)
 
     def view(name: str, t: dict[str, float], why: str) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -369,7 +367,7 @@ def search_term_waste(
     wasted: list[tuple[str, dict[str, float]]] = []
     dear: list[tuple[str, dict[str, float]]] = []
     for name, t in terms.items():
-        if name in excluded or is_brand(name):
+        if is_brand(name):
             continue
         if t["conversions"] == 0 and t[weight] >= threshold:
             wasted.append((name, t))
@@ -387,8 +385,6 @@ def search_term_waste(
     gram: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     converting: set[str] = set()
     for name, t in terms.items():
-        if name in excluded:
-            continue
         for g in _ngrams(name):
             if t["conversions"] > 0:
                 converting.add(g)
@@ -403,7 +399,7 @@ def search_term_waste(
         intent = any(w in INTENT_WORDS for w in g.split())
         if t[weight] < threshold and not (intent and t[weight] >= threshold / 4):
             continue
-        if any(set(g.split()) & set(c.split()) == set(c.split()) for c in covered):
+        if any(_blocks(c, g) for c in covered):
             continue  # a shorter negative already covers it
         covered.add(g)
         entry: dict[str, Any] = {
@@ -419,7 +415,7 @@ def search_term_waste(
             entry["cost"] = money(t["cost"], currency)
         negatives.append(entry)
     for name, t in wasted:
-        if not any(set(c.split()) <= set(re.findall(r"[a-z0-9']+", name)) for c in covered):
+        if not any(_blocks(c, name) for c in covered):
             entry = {
                 "negative": f"[{name}]",
                 "match_type": "exact",
@@ -437,7 +433,7 @@ def search_term_waste(
         if weight == "clicks":
             verdict = f"{waste_total:,.0f} clicks ({waste_total / total:.1%} of the total) went to {len(wasted)} search term(s) with no conversions. {len(negatives)} negative keyword(s) suggested."
     else:
-        verdict = f"No search term crossed the waste threshold across {len(terms)} term(s)."
+        verdict = f"No search term crossed the waste threshold across {len(terms.keys() | excluded.keys())} term(s)."
     if dear:
         verdict += (
             f" {len(dear)} converting term(s) cost more than twice the benchmark per conversion."
@@ -447,7 +443,9 @@ def search_term_waste(
             "No brand_terms were given, so brand searches are judged like any other term. Pass your brand names to protect them."
         )
     if excluded:
-        notes.append(f"{len(excluded)} term(s) already excluded in the account were left out.")
+        notes.append(
+            f"{len(excluded)} term(s) already excluded were left out where they are excluded."
+        )
     assumptions.append(
         "Conversions are whatever the report's Conversions column counts. If a conversion action is missing or delayed, a 'wasted' term may still be working: check before adding negatives."
     )
@@ -455,7 +453,7 @@ def search_term_waste(
         "Phrase negatives are suggested only for words that appear in at least two terms and in no converting term in this report. A longer date range makes that safer."
     )
     totals: dict[str, Any] = {
-        "terms": len(terms),
+        "terms": len(terms.keys() | excluded.keys()),
         "clicks": round(clicks),
         "conversions": round(conv, 2),
     }
@@ -496,13 +494,13 @@ def placement_review(
     currency: str = "USD",
     top: int = 50,
 ) -> dict[str, Any]:
-    rows: dict[str, dict[str, Any]] = {}
+    rows: dict[tuple[str, str], dict[str, Any]] = {}
     for row in table.rows:
         name = (row.get("placement") or row.get("url") or "").strip()
         if not name:
             continue
         r = rows.setdefault(
-            name.lower(),
+            (name.lower(), row.get("url", "").strip().lower()),
             {
                 "placement": name,
                 "url": row.get("url", "").strip(),
@@ -557,7 +555,7 @@ def placement_review(
                 flags.append(
                     f"a low-cost domain ending ({'.' + domain.rsplit('.', 1)[1]}) common among throwaway sites"
                 )
-            if any(w in domain for w in MFA_WORDS):
+            if MFA_WORDS.search(domain):
                 flags.append(
                     "the name reads like a made-for-advertising site (quiz, viral, gossip, slideshow content)"
                 )
@@ -582,7 +580,17 @@ def placement_review(
                     flags.append(signal)
         r["flags"] = flags
         r["domain"] = domain
-    flagged = [r for r in ranked if r["flags"]]
+    cost, conv = (sum(r[k] for r in ranked) for k in ("cost", "conversions"))
+
+    def earns(r: dict[str, Any]) -> bool:
+        """Three or more conversions at the average cost or better outweigh a warning sign."""
+        return bool(r["conversions"] >= 3 and r["cost"] * conv <= cost * r["conversions"])
+
+    flagged = [r for r in ranked if r["flags"] and not earns(r)]
+    if kept := [r["placement"] for r in ranked if r["flags"] and earns(r)]:
+        notes.append(
+            f"{len(kept)} placement(s) have a warning sign but convert at or below the average cost, so they are not suggested for exclusion: {', '.join(kept[:5])}."
+        )
     waste = sum(r[weight] for r in flagged)
 
     def view(r: dict[str, Any]) -> dict[str, Any]:
@@ -617,7 +625,7 @@ def placement_review(
         "verdict": verdict,
         "totals": {"placements": len(rows), "flagged": len(flagged), "impressions": round(imps)},
         "exclude_candidates": [r["placement"] for r in flagged[:top]],
-        "placements": [view(r) for r in (flagged + [r for r in ranked if not r["flags"]])[:top]],
+        "placements": [view(r) for r in (flagged + [r for r in ranked if r not in flagged])[:top]],
         "notes": notes,
         "assumptions": [
             "These are warning signs a publisher-side reviewer would look at, not proof. A flagged placement that converts well should stay.",
@@ -640,7 +648,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
         report: str,
         target_cpa: float | None = None,
         brand_terms: str | None = None,
-        currency: str = "USD",
+        currency: str | None = None,
     ) -> dict[str, Any]:
         """Search-term waste: spend on terms that never convert, and the negative keywords to add.
 
@@ -662,7 +670,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
             table,
             target_cpa=target_cpa,
             brand_terms=brands,
-            currency=currency,
+            currency=money_unit(currency, table),
             has_cost=table.has("cost") or table.has("cost_micros"),
         )
 
@@ -688,7 +696,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
         return out
 
     def google_ads_placement_review(
-        report: str, check_ads_txt: bool = False, max_lookups: int = 15, currency: str = "USD"
+        report: str, check_ads_txt: bool = False, max_lookups: int = 15, currency: str | None = None
     ) -> dict[str, Any]:
         """Review where Display, Video and Performance Max ads ran, with a publisher's eye: flags
         made-for-advertising sites, throwaway domains, game and kids apps, children's video, and
@@ -713,7 +721,9 @@ def build(rt: Runtime) -> list[ToolSpec]:
         elif check_ads_txt:
             ctx = Context.create()
         try:
-            out = placement_review(table, ctx=ctx, max_lookups=max_lookups, currency=currency)
+            out = placement_review(
+                table, ctx=ctx, max_lookups=max_lookups, currency=money_unit(currency, table)
+            )
         finally:
             if ctx is not None:
                 ctx.close()

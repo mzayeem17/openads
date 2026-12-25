@@ -16,3 +16,16 @@ What these tools were built against, checked on 2026-12-07. Re-check before addi
 | MCP | Official Python SDK `mcp==2.3.0`, through openads-core v0.1.2. | https://github.com/modelcontextprotocol/python-sdk |
 
 Column names for The Trade Desk and Amazon DSP exports ("Supply Vendor", "Supply Vendor Publisher ID", "Private Contract", "Ad Group", "Order") are the commonly used ones and are matched as aliases. None was verified against a real seat or a current export.
+
+## Report files, checked on 2026-12-25
+
+| Item | Finding | Source |
+| --- | --- | --- |
+| DV360 deal IDs | `Inventory Source ID` is DV360's own number; `Inventory Source ID (External)` is the seller's. Only the external one matches a publisher's report. | https://support.google.com/displayvideo/table/9046540 |
+| DV360 open auction | Rows without a known deal say "Unknown or Unpermissioned Inventory Source". | same |
+| DV360 budgets | `Line Item Budget`, `Line Item Start Date`, `Budget Segment Budget`, `Budget Segment Start Date`, `Budget Segment End Date`. | same |
+| DV360 bid metrics | `Targeted Impressions` = bid requests that contain the deal ID; `Bid Responses` = bids made; `Available Requests` = requests before targeting. | https://support.google.com/displayvideo/table/3187025 |
+| DV360 file ending | A file ends with a block about the report; Google's own notebook drops the last 16 lines. The block's wording (Report Time, Date Range, Group By) and the row of sums above it come from general knowledge, not from a page. | https://github.com/google/dv360-automation |
+| Google Ads downloads | "Total:" rows, `--` for no value, and UTF-16 with tabs for the Excel form. From general knowledge; not checked against a current export. | none |
+
+No DV360, Google Ads, The Trade Desk or Amazon DSP account was available, so no real export has been read.

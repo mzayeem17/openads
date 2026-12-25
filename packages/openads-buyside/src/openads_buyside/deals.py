@@ -16,7 +16,7 @@ from openads_core.runtime import Runtime
 from openads_core.tools.base import ToolSpec, money
 
 from openads_buyside import demo
-from openads_buyside.tables import Aliases, Table, num, read_table
+from openads_buyside.tables import Aliases, Table, money_unit, num, read_table
 
 PUBLISHER: Aliases = {
     "deal_id": ("deal id", "programmatic deal id", "deal", "deal code", "external deal id"),
@@ -63,8 +63,8 @@ PUBLISHER: Aliases = {
 BUYER: Aliases = {
     "deal_id": (
         "deal id",
+        "inventory source id external",  # the seller's number; the plain one is DV360's own
         "inventory source id",
-        "inventory source id external",
         "private contract id",
         "deal",
         "deal code",
@@ -152,7 +152,9 @@ def _sides(table: Table, money_field: str) -> dict[str, Side]:
     return out
 
 
-def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
+def debug(pub: Table, buy: Table, *, currency: str | None = None) -> dict[str, Any]:
+    # The two sides often settle in different currencies; then a bid and a floor cannot be compared.
+    p_cur, b_cur = money_unit(currency, pub), money_unit(currency, buy)
     p_side, b_side = _sides(pub, "revenue"), _sides(buy, "spend")
     if not p_side:
         raise ValueError("the publisher report has no deal IDs")
@@ -172,9 +174,15 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
     for k in only_pub:
         hit = loose_buy.get(_loose(k))
         if hit is None:
-            close = difflib.get_close_matches(
-                k, [x for x in only_buy if x not in paired.values()], n=1, cutoff=0.85
-            )
+            # Neighbouring IDs are usually two deals: a near match also needs the same name.
+            name = p_side[k].name.lower()
+            alike = [
+                x
+                for x in only_buy
+                if x not in paired.values()
+                and (not name or not b_side[x].name or name == b_side[x].name.lower())
+            ]
+            close = difflib.get_close_matches(k, alike, n=1, cutoff=0.85)
             hit = close[0] if close else None
         if hit is not None and hit not in paired.values():
             paired[k] = hit
@@ -192,8 +200,8 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
                 "bid_requests": round(p.bid_requests) if has["p_requests"] else None,
                 "bids": round(p.bids) if has["p_bids"] else None,
                 "impressions": round(p.impressions),
-                "revenue": money(p.money, currency),
-                "floor": money(p.floor, currency) if p.floor is not None else None,
+                "revenue": money(p.money, p_cur),
+                "floor": money(p.floor, p_cur) if p.floor is not None else None,
                 "bids_below_floor": round(p.below_floor) if pub.has("below_floor") else None,
                 "creative_blocked": round(p.creative_blocked)
                 if pub.has("creative_blocked")
@@ -204,8 +212,8 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
                 "bid_requests": round(b.bid_requests) if has["b_requests"] else None,
                 "bids": round(b.bids) if has["b_bids"] else None,
                 "impressions": round(b.impressions),
-                "spend": money(b.money, currency),
-                "avg_bid_cpm": money(b.avg_bid, currency) if b.avg_bid is not None else None,
+                "spend": money(b.money, b_cur),
+                "avg_bid_cpm": money(b.avg_bid, b_cur) if b.avg_bid is not None else None,
             }
         return out
 
@@ -274,14 +282,15 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
                 "Buyer: submit the creative for approval. Publisher: check category, advertiser-domain and creative blocks on the deal.",
             )
         elif (
-            p.floor is not None
+            p_cur == b_cur
+            and p.floor is not None
             and b.avg_bid is not None
             and b.avg_bid < p.floor
             and p.impressions < 0.05 * max(b.bids, 1)
         ):
             set_(
                 "auction: floor above bid",
-                f"The deal floor is {p.floor:.2f} {currency} and the buyer's average bid is {b.avg_bid:.2f} {currency}.",
+                f"The deal floor is {p.floor:.2f} {p_cur} and the buyer's average bid is {b.avg_bid:.2f} {b_cur}.",
                 "both",
                 f"Raise the bid above {p.floor:.2f} or agree a lower floor.",
             )
@@ -291,6 +300,13 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
                 f"{p.below_floor:,.0f} bid(s) came in under the deal floor.",
                 "both",
                 "Raise the bid or agree a lower floor.",
+            )
+        elif has["p_bids"] and has["b_bids"] and p.bids == 0 and p.impressions == 0:
+            set_(
+                "between the sides: bids not arriving",
+                f"The buyer sent {b.bids:,.0f} bid(s) and the publisher received none.",
+                "both",
+                "Check the bids carry this deal ID and the right seat, and that the DSP's responses reach the exchange in time and are valid.",
             )
         elif (
             ((has["b_bids"] and b.bids > 0) or not has["b_bids"])
@@ -311,7 +327,7 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
                 higher = "publisher" if p.impressions > b.impressions else "buyer"
                 set_(
                     "counting: impressions differ",
-                    f"The {higher} counts {gap:.1%} more impressions ({p.impressions:,.0f} vs {b.impressions:,.0f}).",
+                    f"The {higher} counts more impressions: publisher {p.impressions:,.0f}, buyer {b.impressions:,.0f}, a gap of {gap:.1%} of the higher count.",
                     "both",
                     "Line up time zones and date ranges first, then check what each side counts (served vs. rendered, invalid traffic filtering).",
                 )
@@ -379,6 +395,10 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
         notes.append(
             f"Not in the reports: {', '.join(missing)}. Steps that need them are skipped, so a deal may be placed one step later than where it really stops."
         )
+    if p_cur != b_cur:
+        notes.append(
+            f"The publisher reports in {p_cur} and the buyer in {b_cur}, so bids were not compared with floors."
+        )
     return {
         "verdict": verdict,
         "deals": deals,
@@ -393,7 +413,7 @@ def debug(pub: Table, buy: Table, *, currency: str = "USD") -> dict[str, Any]:
 
 def build(rt: Runtime) -> list[ToolSpec]:
     def deal_debug(
-        publisher_report: str, buyer_report: str | None = None, currency: str = "USD"
+        publisher_report: str, buyer_report: str | None = None, currency: str | None = None
     ) -> dict[str, Any]:
         """Put the publisher's deal report next to the buyer's and find where each deal loses bids.
 

@@ -7,6 +7,7 @@ in ``notes`` so the result can be checked.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -320,12 +321,18 @@ def parse_number(raw: str | None, decimal_comma: bool = False) -> float | None:
     s = re.sub(r"(?<!\d)[eE]|[eE](?!-?\d)", "", s)  # the E of EUR, not of 1.5e6
     if decimal_comma or 0 <= s.rfind(".") < s.rfind(",") or s.count(".") > 1:
         s = s.replace(".", "").replace(",", ".")
-    elif s.count(",") and s.count(".") == 0 and re.fullmatch(r"-?\d{1,3}(,\d{3})+", s) is None:
+    elif (
+        s.count(",")
+        and s.count(".") == 0
+        and re.fullmatch(r"-?\d{1,3}(,\d{2,3})*,\d{3}", s) is None
+    ):
         s = s.replace(",", ".")  # decimal comma, e.g. 12,5
     s = s.replace(",", "")
     try:
         v = float(s)
     except ValueError:
+        return None
+    if not math.isfinite(v):  # 1e999
         return None
     return -v if neg else v
 

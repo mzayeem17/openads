@@ -20,7 +20,7 @@ from schain_validator import parse_serialized
 
 from openads_buyside import demo
 from openads_buyside.exchanges import exchange_domain, site_domain
-from openads_buyside.tables import Aliases, Table, num, read_table
+from openads_buyside.tables import Aliases, Table, money_unit, num, read_table
 
 ALIASES: Aliases = {
     "site": (
@@ -102,6 +102,7 @@ def collect(table: Table, exchange_map: dict[str, str] | None = None) -> list[Pa
         site = row.get("site", "").strip()
         if not site:
             continue
+        site = site_domain(site) or site  # a page address and its domain are one site
         ex = row.get("exchange", "").strip()
         key = (site.lower(), ex.lower(), row.get("seller_id", "").strip())
         p = paths.get(key)
@@ -259,12 +260,14 @@ def audit(
     table: Table,
     ctx: Context,
     *,
-    currency: str = "USD",
+    currency: str | None = None,
     max_sites: int = 25,
     keep: int = 2,
     exchange_map: dict[str, str] | None = None,
     top: int = 25,
 ) -> dict[str, Any]:
+    unstated = currency is None and table.currency is None
+    currency = money_unit(currency, table)
     paths = collect(table, exchange_map)
     if not paths:
         raise ValueError("the report has no rows with a site")
@@ -370,7 +373,7 @@ def audit(
         "A DIRECT line is taken as the publisher's own account and the shortest route; resellers are cut where a direct path exists. Check deal terms and reach before blocking.",
         "Hop counts come from the schain when the report has one; otherwise DIRECT is counted as 1 hop and RESELLER as 2, which is a lower bound.",
     ]
-    if has_spend and currency == "USD":
+    if has_spend and unstated:
         assumptions.append(
             "Spend is reported as USD because no currency was given; pass currency if the report uses another."
         )
@@ -395,7 +398,7 @@ def audit(
 def build(rt: Runtime) -> list[ToolSpec]:
     def supply_path_audit(
         report: str,
-        currency: str = "USD",
+        currency: str | None = None,
         max_sites: int = 25,
         keep_per_site: int = 2,
         exchange_map: str | None = None,

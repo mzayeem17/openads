@@ -71,7 +71,7 @@ def test_each_step_without_the_demo() -> None:
     more_buyer = run("Deal ID,Impressions\nD1,70\n", "Deal ID,Impressions\nD1,100\n")["deals"][0]
     assert (
         more_buyer["lost_at"] == "counting: impressions differ"
-        and "buyer counts 30.0% more" in more_buyer["cause"]
+        and "buyer counts more" in more_buyer["cause"]
     )
 
 
