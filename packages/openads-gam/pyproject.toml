@@ -51,6 +51,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 # One case per line reads better than wrapped tables.
 "tests/gam_world.py" = ["E501"]
 "tests/test_cases.py" = ["E501"]
+"tests/test_limits.py" = ["E501"]
 "tests/test_properties.py" = ["E501"]
 
 [tool.mypy]
