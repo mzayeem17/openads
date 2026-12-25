@@ -3,9 +3,11 @@ monthly billing view with clawback risk."""
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 from openads_core.connectors.base import Connector, ConnectorError
+from openads_core.reconcile.close import close_month, parse_month
 from openads_core.reconcile.engine import (
     AdServerSide,
     Prepared,
@@ -161,6 +163,79 @@ def build(rt: Runtime) -> list[ToolSpec]:
             )
         return out
 
+    def month_close(
+        month: str = "last_month",
+        io: str | None = None,
+        partner_reports: list[str] | None = None,
+        payments: str | None = None,
+        platform: str = "all",
+        terms: str = "ad_server_within_tolerance",
+        tolerance: float = 0.10,
+        ad_server_report: str | None = None,
+    ) -> dict[str, Any]:
+        """Close a month: what each order and partner owes, what was paid, and what is missing.
+
+        Per line: booked, delivered, the partner's count and the billable amount (capped at what
+        was booked). Per partner: estimated, payable, final and paid, with the difference and its
+        likely reason. Also lists make-goods owed, over-delivery that cannot be billed, files still
+        missing, and gives a CSV for finance. Run it with no files to see what the month needs.
+
+        month: last_month (default), this_month or YYYY-MM.
+        io: the insertion order(s) in one table (CSV text or path): line item ID or name,
+            advertiser, start and end date, impressions, CPM. demo:month_close loads a full
+            synthetic month.
+        partner_reports: DSP, SSP or third-party delivery reports (CSV text or paths), one per
+            partner. One report per item: do not pass a DSP and a verification report for one line.
+        payments: payment or statement file (CSV text or path): partner (or line item ID), month,
+            final revenue, deductions, amount paid.
+        platform: gam or springserve, when both are connected.
+        terms: how IO lines are billed: ad_server, partner, lower, or ad_server_within_tolerance
+            (our count while the gap is within tolerance, theirs above it).
+        tolerance: the agreed discrepancy tolerance (0.10 = 10%).
+        ad_server_report: optional ad-server export (CSV text or path) to use instead of the
+            connector. It must start on the first day of the oldest flight.
+        """
+        word = month.strip().lower().replace(" ", "_")
+        if word in ("last_month", "this_month"):
+            start = resolve_range(rt, word, None)[0]
+        else:
+            start = date.fromisoformat(f"{parse_month(month)}-01")
+        end = (start + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+        yesterday = rt.yesterday()
+        if start > yesterday:
+            raise ValueError(f"{start:%Y-%m} has no complete day yet")
+        demo = (io or "").strip().lower() == "demo:month_close"
+        if ad_server_report and not demo:
+            side = from_export(ad_server_report)
+        else:
+            conns = rt.select(platform)
+            if len(conns) > 1:
+                names = ", ".join(sorted({c.platform.value for c in conns}))
+                raise ValueError(f"more than one account is connected ({names}): name the platform")
+            side = from_connector(conns[0])
+            if demo:
+                from openads_core.connectors.demo.samples import month_close_files
+
+                if not conns[0].is_demo:
+                    raise ConnectorError("demo:month_close needs demo mode; pass your own IO")
+                io, partner_reports, payments = month_close_files(
+                    conns[0], start, min(end, yesterday)
+                )
+        out = close_month(
+            side,
+            start,
+            min(end, yesterday),
+            month_over=end <= yesterday,
+            order=io,
+            reports=partner_reports,
+            payments=payments,
+            terms=terms,
+            tolerance=tolerance,
+        )
+        if demo:
+            out["assumptions"].append("Demo month: synthetic files with planted differences.")
+        return out
+
     for fn in (reconcile_delivery, reconcile_billing):
         fn.__doc__ = (fn.__doc__ or "").replace("{report_help}", REPORT_HELP)
     return [
@@ -175,5 +250,11 @@ def build(rt: Runtime) -> list[ToolSpec]:
             reconcile_billing,
             ("adops", "yield"),
             title="Billing view and clawback risk from a partner report",
+        ),
+        ToolSpec(
+            "month_close",
+            month_close,
+            ("adops", "yield"),
+            title="Close a month: payable, paid, make-goods and missing files",
         ),
     ]

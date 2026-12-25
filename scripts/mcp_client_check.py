@@ -25,6 +25,7 @@ ARGS = {
     "find_campaign": {"query": "a"},
     "reconcile_delivery": {"report": DELIVERY},
     "reconcile_billing": {"report": DELIVERY.replace("Impressions", "Impressions,Revenue").replace("1000", "1000,5.00")},
+    "month_close": {"io": "demo:month_close"},
     "floor_breakeven": {"current_ecpm": 5, "new_ecpm": 6},
     "floor_simulate": {"new_floor": 5},
     "floor_test_review": {"change_date": TWO_WEEKS_AGO},

@@ -18,6 +18,7 @@ from openads_core.reconcile.importer import PartnerTable, read_partner_report
 from openads_core.reconcile.match import Matcher, Target
 
 DOLLARS = {"USD", "CAD", "AUD", "SGD", "MXN"}
+MAX_FILTER = 500  # ids in one report filter
 DIMS = ("date", "device", "country")
 DEMAND_TYPES = {
     EntityType.LINE_ITEM: Dimension.DEMAND,
@@ -91,7 +92,8 @@ def from_connector(c: Connector) -> AdServerSide:
                 start_date=start,
                 end_date=end,
                 dimensions=[dim, *extra],
-                filters={dim: [t.id for t in ts]},
+                # Rows are matched to `ts` below, so a very long filter is not worth sending.
+                filters={dim: [t.id for t in ts]} if len(ts) <= MAX_FILTER else {},
                 timezone=c.timezone,
             )
             names = {t.name.lower(): t.id for t in ts} | {t.id.lower(): t.id for t in ts}

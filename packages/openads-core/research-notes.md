@@ -26,6 +26,17 @@ Platform notes live with each product: `openads-gam/research-notes.md` and `open
 | Counting standard | An impression needs the ad to have loaded and begun to render (IAB / MRC). Pre-fetched or pre-rendered traffic is not counted, which is one reason "served" counts exceed "rendered" ones. | https://www.iab.com/guidelines/ad-impression-measurement-guidelines-us-global/, MRC IVT addendum |
 | Method | Compare the same thing, find where the gap starts (one creative or device → tag; one day → change; everywhere → counting or filtering), and hand off aligned reports, IDs, first affected date, test URL, checks done and what is unknown. Ad server as the denominator. | Author's article "When two ad reports disagree" |
 
+## Month close
+
+| Item | Finding | Source |
+| --- | --- | --- |
+| Pain | Month-end is still done by hand: estimated against final revenue, invoices and payouts, one partner at a time. | https://www.reddit.com/comments/1utrrwm, https://www.reddit.com/comments/1w2seam |
+| Terms | The four terms of `reconcile_billing` apply to IO lines. Exchanges and SSPs pay on their own numbers. | See "Industry tolerance" above |
+
+Derived rules (this tool's own, stated in the output): delivery is billed only inside the IO dates and up to what is left of the booking; a make-good is counted when the flight ends in the month; a percentage goal (sponsorship) has no cap; a payment within 1.00 or 0.1% is settled; a partner report that lacks more than 1% of the month's delivery is incomplete. A figure that is not known is left empty, never zero.
+
+Not proven: no real payment file has been tried. Column names come from common exports; an unknown layout is refused with the column it needs.
+
 ## Yield reports, alerts and refresh (P0.7)
 
 | Item | Finding | Source |

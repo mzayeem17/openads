@@ -568,9 +568,13 @@ BLANK = ("-", "–", "—", "n/a", "tbc", "tbd")
 
 
 def read_order(
-    text_or_path: str, aliases: dict[str, tuple[str, ...]], names: tuple[str, ...]
+    text_or_path: str,
+    aliases: dict[str, tuple[str, ...]],
+    names: tuple[str, ...],
+    what: str = "IO",
 ) -> list[dict[str, str]]:
     """An insertion order (table text, or a path to one) as rows keyed by the fields in ``aliases``.
+    ``what`` names the document in error messages.
 
     ``names``: the fields that can identify a line; one of them must be there. Dates come back as
     YYYY-MM-DD, and ``goal_impressions`` and ``cpm`` as plain numbers.
@@ -579,10 +583,10 @@ def read_order(
     text = read_input(text_or_path)
     looks_like_file = text.strip().lower().endswith((".csv", ".tsv", ".txt"))
     if text is text_or_path and "\n" not in text and looks_like_file:
-        raise ConnectorError(f"IO file not found: {text.strip()}")
+        raise ConnectorError(f"{what} file not found: {text.strip()}")
     grid = csv_rows(text)
     if not grid:
-        raise ConnectorError("the IO has no header row")
+        raise ConnectorError(f"the {what} has no header row")
 
     def columns(cells: list[str]) -> dict[int, str]:
         found: dict[int, str] = {}
@@ -599,7 +603,7 @@ def read_order(
     lookup = columns(grid[head])
     if not set(names) & set(lookup.values()):
         raise ConnectorError(
-            f"the IO needs a {' or '.join(names).replace('line_name', 'line name')} column"
+            f"the {what} needs a {' or '.join(names).replace('line_name', 'line name')} column"
         )
     rows = []
     for raw in grid[head + 1 :]:
@@ -609,7 +613,7 @@ def read_order(
         if any(row.values()) and label.strip(" :").lower() not in TOTAL_WORDS:
             rows.append(row)
     if not rows:
-        raise ConnectorError("the IO has no line rows")
+        raise ConnectorError(f"the {what} has no line rows")
     order = date_order([r[f] for r in rows for f in ("start_date", "end_date") if r.get(f)])
     figures = ("goal_impressions", "cpm")
     comma = decimal_comma(*([r.get(f, "") for r in rows] for f in figures))
