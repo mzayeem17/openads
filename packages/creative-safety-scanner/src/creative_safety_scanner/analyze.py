@@ -44,7 +44,8 @@ DOWNLOAD_EXT = (".exe", ".apk", ".dmg", ".msi", ".scr", ".bat", ".pkg", ".jar")
 BLOCK_AREAS = ("redirect", "popup", "behaviour", "threat")
 # A static finding is dropped when the sandbox already saw the real thing (or saw that it is harmless).
 _STATIC_COVERED = {
-    "insecure-url-in-source": ("insecure-request", "insecure-websocket"),
+    "insecure-url-in-source": ("insecure-request", "insecure-websocket", "private-network-call"),
+    "insecure-landing": ("insecure-landing",),
     "top-navigation-in-source": ("auto-redirect", "blocked-top-navigation", "app-redirect"),
     "meta-refresh": ("auto-redirect", "frame-redirect"),
     "app-link-in-source": ("app-redirect",),
@@ -145,10 +146,17 @@ def analyze(
         totals = _check_trace(trace, add, seen, path, landing, redirect_targets, notes)
     if static is not None:
         sandbox_codes = {f.code for f in findings}
+        settled = set(_STATIC_SETTLED)
+        if trace is not None:
+            # Seen to run on the click, as it should. shortcut: a second, delayed copy in the same source is missed
+            # when it uses the same pattern; count the matches if that turns up.
+            clicks = [n for n in trace.navigations if n.phase == "click"]
+            if any(n.target == "top" and _is_web(n.url) for n in clicks):
+                settled.add("top-navigation-in-source")
+            if any(not _is_web(n.url) for n in clicks):
+                settled.add("app-link-in-source")
         for f in static.findings:
-            if trace is not None and (
-                f.code in _STATIC_SETTLED or sandbox_codes.intersection(_STATIC_COVERED.get(f.code, ()))
-            ):
+            if trace is not None and (f.code in settled or sandbox_codes.intersection(_STATIC_COVERED.get(f.code, ()))):
                 continue
             if trace is not None and f.code in ("top-navigation-in-source", "meta-refresh", "app-link-in-source"):
                 # In the source but it did not fire while we watched: delayed, conditional or cloaked.
@@ -570,8 +578,9 @@ def _check_trace(trace, add, seen, path, landing, redirect_targets, notes) -> To
             f"The creative added {pushes} entries to the browser history, which is used to trap the back button.",
             assumption=True,
         )
-    mining = _events(trace, "wasm") and _events(trace, "worker") and cpu_ms and trace.duration_ms
-    if mining and (cpu_ms / trace.duration_ms >= BUSY_RATIO or len(_events(trace, "worker")) >= 2):
+    workers = sum(e.count for e in _events(trace, "worker"))  # started from one URL, they are one event
+    busy = bool(cpu_ms and trace.duration_ms) and cpu_ms / trace.duration_ms >= BUSY_RATIO
+    if _events(trace, "wasm") and (workers >= 2 or (workers and busy)):
         add(
             "warning",
             "behaviour",

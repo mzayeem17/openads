@@ -84,6 +84,7 @@ branch = true
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.179.0",
     "mypy==2.4.1",
     "playwright==1.65.3",
     "pytest==9.2.0",
