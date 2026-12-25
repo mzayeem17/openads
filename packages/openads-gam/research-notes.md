@@ -57,6 +57,7 @@ What the GAM connector is built against, checked on 2026-12-06 (REST reference p
 | Prices in a rule | `pricingSubrules[]`: `cpmThreshold`, `cpmThresholdType` (FLOOR, TARGET, OPTIMIZED) and `candidateSelector`, whose `demandSelector` names Open Bidding, SDK Bidding, header bidding and Authorized Buyers bidders, Google demand and remnant line items. Bidder names come from `networks.bidders.list` | https://admanager.googleapis.com/$discovery/rest?version=v1 (revision 20261216) |
 | Which price wins | The higher one, within a rule as well as between rules, so a bidder price below the price for everything has no effect. 200 rules per network. Floors are compared after Google's revenue share | https://support.google.com/admanager/answer/9298008 |
 | Changing a price | `PATCH pricingRules/{id}` with `updateMask=pricingSubrules` replaces the whole list. The tool reads the rule again, refuses if it changed since the dry run, and sends every price back with its ID | same definition |
+| What a real network returns | A price for everything comes back with every selector present but blank (`sizeSelector: {targeted: true}`, `demandSelector: {remnantLineItemsSelected: false}`), so blank selectors are ignored. A demand channel can be priced only if the network has it: Open Bidding was refused on a network without it | Test network, 2026-12-26 |
 
 Not proven: a bidder's floor against its real bids. The API gives what a bidder paid, not what it bid, so "tight" means the
 floor is within 10% of its average paid eCPM.

@@ -47,7 +47,7 @@ from openads_core.model import (
 
 from openads_gam.auth import SCOPE_ADMANAGER
 from openads_gam.live_writes import PERCENT_GOAL_TYPES, WRITE_ROUTES
-from openads_gam.pricing import read_price
+from openads_gam.pricing import read_price, selector_of
 from openads_gam.vocab import (
     DIM_TO_GAM,
     ID_TWIN,
@@ -197,9 +197,9 @@ def fixed_floor(subrules: list[dict[str, Any]]) -> dict[str, Any] | None:
         for s in subrules
         if s.get("cpmThresholdType") == "FLOOR"
         and s.get("cpmThreshold")
-        and not (s.get("candidateSelector") or {}).get("demandSelector")
+        and not selector_of(s).get("demandSelector")
     ]
-    floors = [s for s in floors if not s.get("candidateSelector")] or floors
+    floors = [s for s in floors if not selector_of(s)] or floors
     return min(
         (s["cpmThreshold"] for s in floors), key=lambda m: money(m, "")["amount"], default=None
     )

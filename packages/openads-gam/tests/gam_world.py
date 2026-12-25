@@ -196,7 +196,16 @@ class Net:
                     "units": str(int(cpm)),
                     "nanos": round((cpm % 1) * 1e9),
                 }
-            out.append(sub | ({"candidateSelector": selector} if selector else {}))
+            # Google sends the blank selectors too (seen on a real network).
+            blank = {
+                "categorySelector": {},
+                "creativeFormatSelector": {},
+                "durationSelector": {},
+                "sizeSelector": {"targeted": True},
+                "skippabilitySelector": {},
+            }
+            selector["demandSelector"] = {"remnantLineItemsSelected": False} | demand
+            out.append(sub | {"candidateSelector": blank | selector})
         return self.rule(name, None, units, pricingSubrules=out, **raw)
 
     def bidder(self, name: str, kind: str = "OPEN_BIDDER") -> str:

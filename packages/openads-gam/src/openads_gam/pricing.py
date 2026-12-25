@@ -29,6 +29,21 @@ ALL_DEMAND = (*BIDDER_SETS.values(), "Google Ads", "Display & Video 360", REMNAN
 RULE_LIMIT = 200  # pricing rules per network
 
 
+def selector_of(sub: dict[str, Any]) -> dict[str, Any]:
+    """What a subrule selects. Google returns every selector, filled in or not, such as
+    ``{"sizeSelector": {"targeted": true}}`` on a price for everything, so blank ones go."""
+
+    def says(v: Any) -> bool:
+        if isinstance(v, dict):
+            return any(map(says, v.values()))
+        return bool(v) and not str(v).endswith("_UNSPECIFIED")
+
+    out = {k: v for k, v in (sub.get("candidateSelector") or {}).items() if says(v)}
+    if not (out.get("sizeSelector") or {}).get("sizes"):
+        out.pop("sizeSelector", None)
+    return out
+
+
 def demand_of(selector: dict[str, Any], names: dict[str, str]) -> list[str]:
     """The demand a price applies to, such as ``Open Bidding`` or ``Open Bidding: Kestrel``."""
     d = selector.get("demandSelector") or {}
@@ -76,9 +91,9 @@ def read_price(
     sub: dict[str, Any], cpm: dict[str, Any] | None, names: dict[str, str]
 ) -> dict[str, Any]:
     """One subrule as a plain price. ``limits`` is empty when nothing but demand narrows it."""
-    selector = sub.get("candidateSelector") or {}
+    selector = selector_of(sub)
     demand, words = demand_of(selector, names), narrowed_by(selector)
-    rest = {k: v for k, v in selector.items() if k != "demandSelector" and v}
+    rest = {k: v for k, v in selector.items() if k != "demandSelector"}
     return {
         "id": str(sub.get("id") or ""),
         "type": str(sub.get("cpmThresholdType") or "").lower(),
