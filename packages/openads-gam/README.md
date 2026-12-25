@@ -1,6 +1,6 @@
 # OpenAds GAM
 
-[![CI](https://github.com/mzayeem17/openads-gam/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads-gam/actions/workflows/ci.yml)
+[![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
@@ -9,7 +9,7 @@
 
 ![OpenAds GAM](docs/social-preview.png)
 
-Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/creative-safety-scanner)
+Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
 > v0.2.0 · Demo mode needs no credentials · Read-only by default: every write is off until you enable it, previews first and needs a confirm token
 
@@ -196,8 +196,8 @@ Set `OPENADS_SLACK_WEBHOOK_URL` (a Slack incoming webhook) and/or `OPENADS_SMTP_
 ## Development
 
 ```bash
-git clone https://github.com/mzayeem17/openads-gam.git
-cd openads-gam
+git clone https://github.com/mzayeem17/openads.git
+cd openads/packages/openads-gam
 uv sync
 uv run pytest --cov
 uv run ruff check . && uv run ruff format --check .
@@ -206,7 +206,7 @@ uv run mypy src
 
 ## Feedback
 
-If a report looks wrong or a question you ask every day is missing, please [open an issue](https://github.com/mzayeem17/openads-gam/issues). A star helps other ad ops teams find the project.
+If a report looks wrong or a question you ask every day is missing, please [open an issue](https://github.com/mzayeem17/openads/issues). A star helps other ad ops teams find the project.
 
 ## License
 

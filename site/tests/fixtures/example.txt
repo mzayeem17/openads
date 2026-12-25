@@ -1,0 +1,16 @@
+# ads.txt for acme-news.example (synthetic example)
+OWNERDOMAIN=acme-news.example
+MANAGERDOMAIN=northwind-media.example
+CONTACT=adops@acme-news.example
+
+ssp-one.example, pub-1001, DIRECT, f08c47fec0942fa0
+ssp-one.example, pub-1001, DIRECT, f08c47fec0942fa0
+ssp-two.example, 5521, RESELLER
+ssp-two.example, 5521, DIRECT
+https://ssp-three.example, 77, DIRECT
+ssp-four.example, 9001, RESELER
+ssp-five.example, AbC-1, RESELLER
+ssp-five.example, abc-1, RESELLER
+ssp-six.example, 42 1, DIRECT
+ssp-seven.example, 8, DIRECT, not-a-tag
+ssp-eight.example

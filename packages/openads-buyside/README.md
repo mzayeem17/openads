@@ -1,6 +1,6 @@
 # OpenAds Buy Side
 
-[![CI](https://github.com/mzayeem17/openads-buyside/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads-buyside/actions/workflows/ci.yml)
+[![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
@@ -9,7 +9,7 @@
 
 ![OpenAds Buy Side](docs/social-preview.png)
 
-*OpenAds by Zayeem.* Part of the OpenAds family: [OpenAds GAM](https://github.com/mzayeem17/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads-springserve), [OpenAds core](https://github.com/mzayeem17/openads-core), [adstxt-manager](https://github.com/mzayeem17/adstxt-manager) and [schain-validator](https://github.com/mzayeem17/schain-validator).
+*OpenAds by Zayeem.* Part of the OpenAds family: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve), [OpenAds core](https://github.com/mzayeem17/openads/tree/main/packages/openads-core), [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) and [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator).
 
 > v0.1.2 · Read-only · No credentials: every tool works from a CSV, TSV or JSON export · Demo mode runs on synthetic data with no network
 
@@ -151,7 +151,7 @@ uvx openads-buyside serve --profile trader      # MCP over stdio
 ## Limitations
 
 - Works from report exports only. There are no DSP API connectors yet, so nothing is pulled from your account automatically.
-- `supply_path_audit` judges web inventory. Apps are listed as not checked: app-ads.txt needs the store listing, which a DSP report does not carry ([inapp-ad-debugger](https://github.com/mzayeem17/inapp-ad-debugger) does that lookup).
+- `supply_path_audit` judges web inventory. Apps are listed as not checked: app-ads.txt needs the store listing, which a DSP report does not carry ([inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) does that lookup).
 - Without a seller ID column, a path is judged by exchange only. Without a schain column, hop counts are a lower bound.
 - The keep / drop list assumes a publisher's own account is the best route. Check deal terms and reach before blocking anything.
 - Deal diagnoses name the usual cause for each step; the reports alone cannot always prove which one applies.
@@ -161,8 +161,8 @@ uvx openads-buyside serve --profile trader      # MCP over stdio
 ## Development
 
 ```bash
-git clone https://github.com/mzayeem17/openads-buyside.git
-cd openads-buyside
+git clone https://github.com/mzayeem17/openads.git
+cd openads/packages/openads-buyside
 uv sync
 uv run pytest --cov
 uv run ruff check . && uv run ruff format --check .
@@ -173,7 +173,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## Feedback
 
-If a report from your DSP does not load, or a diagnosis looks wrong, please [open an issue](https://github.com/mzayeem17/openads-buyside/issues). A star helps other buyers find the project.
+If a report from your DSP does not load, or a diagnosis looks wrong, please [open an issue](https://github.com/mzayeem17/openads/issues). A star helps other buyers find the project.
 
 ## License
 

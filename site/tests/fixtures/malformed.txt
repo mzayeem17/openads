@@ -1,0 +1,9 @@
+<!doctype html>
+<html><body>Not found</body></html>
+ssp-one.example 1234 DIRECT
+=nothing
+a, b
+, 1, DIRECT
+ssp.example, , DIRECT
+-bad-.example, 1, DIRECT
+ssp.example, 1, DIRECT, f08c47fec0942fa0, extra, more

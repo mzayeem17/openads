@@ -1,0 +1,3 @@
+ssp-one.example, 1, DIRECT
+ssp-two.example, 2, RESELLEROWNERDOMAIN=acme.example
+﻿

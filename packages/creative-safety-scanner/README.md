@@ -1,6 +1,6 @@
 # creative-safety-scanner
 
-[![CI](https://github.com/mzayeem17/creative-safety-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/creative-safety-scanner/actions/workflows/ci.yml)
+[![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
@@ -9,7 +9,7 @@
 
 ![Report for the "malicious" demo creative](docs/demo.svg)
 
-Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/creative-safety-scanner)
+Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
 > v0.1.3 · Demo mode needs no credentials, no network and no browser
 
@@ -221,8 +221,8 @@ Set them in your shell, or put them in a `.env` file (template: [`.env.example`]
 ## Development
 
 ```bash
-git clone https://github.com/mzayeem17/creative-safety-scanner.git
-cd creative-safety-scanner
+git clone https://github.com/mzayeem17/openads.git
+cd openads/packages/creative-safety-scanner
 uv sync
 uv run playwright install chromium
 uv run pytest                    # fast tests, no browser
@@ -240,14 +240,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 - **The landing page is not opened.** Its domain is checked against the lists, and the click chain is followed with header-only requests. A redirect done by script on a tracker page is not followed, and what the landing page itself does is not looked at.
 - **CPU time is measured for the page the creative runs in.** Work done in a cross-site frame that Chromium puts in another process can be under-counted, and the scan does not replicate Chrome's exact heavy-ad accounting. Treat a result close to a limit as a warning.
 - **Threat lists lag.** A new campaign's domain is usually not on any list yet. The behaviour checks do not depend on lists.
-- **VAST and video tags are not played.** Give it the HTML or script creative. For VAST, use [vast-inspector](https://github.com/mzayeem17/vast-inspector).
+- **VAST and video tags are not played.** Give it the HTML or script creative. For VAST, use [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector).
 - **The SpringServe format is one domain per line**, based on its Advertiser Domain Lists. The upload dialog was not tested against a live account; if yours wants a different layout, use `--format csv` and please open an issue.
 - **Google Safe Browsing and URLhaus lookups were built from their public documentation** and tested with recorded answers. They were not run against the live services with a key.
 - **Chromium only.** Safari and Firefox block some things differently.
 
 ## Feedback
 
-If a creative is rated wrongly or a behaviour is missed, please [open an issue](https://github.com/mzayeem17/creative-safety-scanner/issues). A star helps other ad ops teams find the project.
+If a creative is rated wrongly or a behaviour is missed, please [open an issue](https://github.com/mzayeem17/openads/issues). A star helps other ad ops teams find the project.
 
 ## License
 

@@ -1,6 +1,6 @@
 # adstxt-manager
 
-[![CI](https://github.com/mzayeem17/adstxt-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/adstxt-manager/actions/workflows/ci.yml)
+[![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
@@ -9,7 +9,7 @@
 
 ![adstxt-manager on the acme-news demo](docs/demo.svg)
 
-Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/creative-safety-scanner)
+Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
 > v0.1.3 · Demo mode needs no credentials and no network
 
@@ -140,8 +140,8 @@ No credentials are needed. To configure the optional settings, set them in your 
 ## Development
 
 ```bash
-git clone https://github.com/mzayeem17/adstxt-manager.git
-cd adstxt-manager
+git clone https://github.com/mzayeem17/openads.git
+cd openads/packages/adstxt-manager
 uv sync
 uv run pytest                 # unit tests, no network
 uv run pytest -m live         # opt-in: real fetches + Google's public sellers.json (ADSTXT_LIVE_DOMAIN=site.com to check a real file)
@@ -159,7 +159,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 
 ## Feedback
 
-If a file is judged wrongly or a check you need is missing, please [open an issue](https://github.com/mzayeem17/adstxt-manager/issues). A star helps other ad ops teams find the project.
+If a file is judged wrongly or a check you need is missing, please [open an issue](https://github.com/mzayeem17/openads/issues). A star helps other ad ops teams find the project.
 
 ## License
 

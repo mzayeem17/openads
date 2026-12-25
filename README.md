@@ -1,4 +1,4 @@
-# OpenAds Core v1
+# OpenAds
 
 **Every OpenAds tool in one repo: one clone, one install, all the ad ops tools.**
 
@@ -9,8 +9,8 @@ Each tool keeps its own package, README, version and full git history under `pac
 Needs [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/mzayeem17/openads-core-v1.git
-cd openads-core-v1
+git clone https://github.com/mzayeem17/openads.git
+cd openads
 uv sync --all-packages
 uv run openads-gam call diagnose_revenue_drop '{}'
 ```
@@ -33,6 +33,8 @@ Open this folder in Claude Code and approve the project's MCP servers. [`.mcp.js
 | [creative-safety-scanner](packages/creative-safety-scanner) | Run a creative in a sandboxed browser and build a block list | `uv run creative-safety-scanner demo` |
 | [ad-debugger-extension](packages/ad-debugger-extension) | Chrome extension: GPT slots, Prebid auction, consent, page impact (npm project) | see its README |
 | [openads-core](packages/openads-core) | The library behind the first three: data model, write guard, demo data, shared analysis | used by the others |
+
+The website is in [site](site).
 
 The creative scanner needs a browser for real scans: `uv run playwright install chromium`.
 

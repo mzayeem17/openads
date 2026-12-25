@@ -1,6 +1,6 @@
 # ad-debugger-extension
 
-[![CI](https://github.com/mzayeem17/ad-debugger-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/ad-debugger-extension/actions/workflows/ci.yml)
+[![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Chrome extension](https://img.shields.io/badge/Chrome-Manifest%20V3-teal.svg)
 
@@ -13,7 +13,7 @@
 
 The screenshots show the built-in demo page. Every name, ID and price on it is fictional.
 
-Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/creative-safety-scanner)
+Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
 > v0.1.0 · Manifest V3 · Only reads the page: no credentials, no network requests, no telemetry
 
@@ -42,8 +42,8 @@ This extension puts it in one panel. Open it on any page and it lists every slot
 You need Node 22.13 or newer and Chrome 120 or newer.
 
 ```bash
-git clone https://github.com/mzayeem17/ad-debugger-extension
-cd ad-debugger-extension
+git clone https://github.com/mzayeem17/openads.git
+cd openads/packages/ad-debugger-extension
 npm install
 npm run build
 npm run demo
@@ -165,7 +165,7 @@ npm run package        # zips dist/extension
 ## Limitations
 
 - **Chrome only**, version 120 or newer. Other Chromium browsers that have the side panel API may work but are not tested. There is no Firefox or Safari build, and no bookmarklet (many sites block bookmarklets with their content security policy).
-- **GPT and Prebid.js only.** Other header bidding wrappers and ad servers are not read. Video players (IMA) are out of scope; use [vast-inspector](https://github.com/mzayeem17/vast-inspector) for video tags.
+- **GPT and Prebid.js only.** Other header bidding wrappers and ad servers are not read. Video players (IMA) are out of scope; use [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) for video tags.
 - **Top frame only.** Ads set up inside an iframe on the page are not read.
 - **Cross-origin creatives (SafeFrame) cannot be weighed.** Heavy-ad checks rely on friendly iframes, long tasks and the removals the browser or Prebid reports.
 - **Line item and creative IDs** are what GPT exposes. For AdX and Open Bidding backfill they are empty.
@@ -177,7 +177,7 @@ npm run package        # zips dist/extension
 
 ## Feedback
 
-If a page is read wrongly or something you need is missing, please [open an issue](https://github.com/mzayeem17/ad-debugger-extension/issues). A star helps other ad ops teams find the project.
+If a page is read wrongly or something you need is missing, please [open an issue](https://github.com/mzayeem17/openads/issues). A star helps other ad ops teams find the project.
 
 ## License
 
