@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
+from openads_core.connectors.base import ConnectorError
 from openads_core.files import csv_rows, read_input
 
 # canonical field -> header names, best first. Headers are compared after `_norm`.
@@ -554,3 +555,65 @@ def read_partner_report(source: str) -> PartnerTable:
         notes=notes,
         skipped=skipped,
     )
+
+
+BLANK = ("-", "–", "—", "n/a", "tbc", "tbd")
+
+
+def read_order(
+    text_or_path: str, aliases: dict[str, tuple[str, ...]], names: tuple[str, ...]
+) -> list[dict[str, str]]:
+    """An insertion order (table text, or a path to one) as rows keyed by the fields in ``aliases``.
+
+    ``names``: the fields that can identify a line; one of them must be there. Dates come back as
+    YYYY-MM-DD, and ``goal_impressions`` and ``cpm`` as plain numbers.
+    """
+    # A path is read only if it is a table-like, non-hidden file (openads_core.files).
+    text = read_input(text_or_path)
+    looks_like_file = text.strip().lower().endswith((".csv", ".tsv", ".txt"))
+    if text is text_or_path and "\n" not in text and looks_like_file:
+        raise ConnectorError(f"IO file not found: {text.strip()}")
+    grid = csv_rows(text)
+    if not grid:
+        raise ConnectorError("the IO has no header row")
+
+    def columns(cells: list[str]) -> dict[int, str]:
+        found: dict[int, str] = {}
+        for i, h in enumerate(cells):
+            key = re.sub(r"[^a-z0-9]+", "_", h.strip().lower()).strip("_")
+            for field_name, known in aliases.items():
+                if key in known and field_name not in found.values():
+                    found[i] = field_name
+                    break
+        return found
+
+    # A title block often comes first; the header is the first row with two known columns.
+    head = next((i for i, r in enumerate(grid[:30]) if len(columns(r)) >= 2), 0)
+    lookup = columns(grid[head])
+    if not set(names) & set(lookup.values()):
+        raise ConnectorError(
+            f"the IO needs a {' or '.join(names).replace('line_name', 'line name')} column"
+        )
+    rows = []
+    for raw in grid[head + 1 :]:
+        row = {f: raw[i].strip() for i, f in lookup.items() if i < len(raw)}
+        row = {f: v for f, v in row.items() if v.lower() not in BLANK}
+        label = next((row[n] for n in names if row.get(n)), raw[0])
+        if any(row.values()) and label.strip(" :").lower() not in TOTAL_WORDS:
+            rows.append(row)
+    if not rows:
+        raise ConnectorError("the IO has no line rows")
+    order = date_order([r[f] for r in rows for f in ("start_date", "end_date") if r.get(f)])
+    figures = ("goal_impressions", "cpm")
+    comma = decimal_comma(*([r.get(f, "") for r in rows] for f in figures))
+    for row in rows:
+        for f in figures:
+            if (n := parse_number(row.get(f), comma)) is not None:
+                row[f] = f"{n:.15g}"
+        for f in ("start_date", "end_date"):
+            if row.get(f):
+                d = parse_date(row[f], order)
+                if d is None:
+                    raise ConnectorError(f"cannot read the date {row[f]!r}; write it as YYYY-MM-DD")
+                row[f] = d.isoformat()
+    return rows

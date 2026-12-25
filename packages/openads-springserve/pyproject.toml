@@ -50,6 +50,10 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 # Long finding sentences read better on one line.
 "src/openads_springserve/ops.py" = ["E501"]
 "tests/test_ops.py" = ["E501"]
+"tests/ss_world.py" = ["E501"]
+"tests/test_cases.py" = ["E501"]
+"tests/test_limits.py" = ["E501"]
+"tests/test_properties.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -71,6 +75,7 @@ branch = true
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.179.0",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",

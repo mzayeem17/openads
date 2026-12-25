@@ -260,8 +260,8 @@ def test_changelog(fake: FakeSpringServe) -> None:
 def test_native_report_domain_rules_and_names(fake: FakeSpringServe) -> None:
     c = make(fake)
     out = c.native_report(
-        date.today() - timedelta(days=1),
-        date.today() - timedelta(days=1),
+        c._today() - timedelta(days=1),
+        c._today() - timedelta(days=1),
         ["declared_domain", "demand_tag_id"],
         ["fill_rate", "revenue"],
         interval="cumulative",
@@ -270,7 +270,7 @@ def test_native_report_domain_rules_and_names(fake: FakeSpringServe) -> None:
     assert body["date_range"] == "Yesterday" and "start_date" not in body
     assert out["rows"][0]["fill_rate"] == 0.4 and out["rows"][0]["demand_tag_name"] == "Partner Tag"
     with pytest.raises(ConnectorError, match="Last 7 Days"):
-        c.native_report(date.today() - timedelta(days=30), date.today(), ["app_bundle"], [])
+        c.native_report(c._today() - timedelta(days=30), date.today(), ["app_bundle"], [])
 
 
 def test_report_rate_limit_is_enforced(fake: FakeSpringServe) -> None:

@@ -5,19 +5,18 @@ All three are read-only: they report what to change and leave the change to the 
 
 from __future__ import annotations
 
-import csv
-import io
 import os
 import re
 import statistics
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from openads_core.analysis.vast_codes import explain
 from openads_core.connectors.base import Connector, ConnectorError
-from openads_core.files import read_input
 from openads_core.model import Dimension, Entity, EntityType, MetricRow, ReportQuery, sum_rows
+from openads_core.reconcile.importer import normalise_country, read_order
 from openads_core.runtime import Runtime
 from openads_core.tools.base import ToolSpec, money
 
@@ -33,7 +32,9 @@ HIGH_TIMEOUT = 0.05  # share of demand requests that time out
 HIGH_ERROR = 0.06
 LOW_REACH = 0.5  # share of the supply tag's requests that get as far as this demand tag
 SLOW_TIMEOUT_MS = 2000
+DEFAULT_TIMEOUT_MS = 3000  # what SpringServe sets when nobody chooses
 STALE_DAYS = 180
+STOPPED = ("not_active", "not_started", "flight_over", "no_supply", "supply_not_active")
 SEVERITY = ("blocking", "high", "medium", "low")
 
 
@@ -67,11 +68,48 @@ def _issue(check: str, severity: str, finding: str, fix: str, **evidence: Any) -
     return out
 
 
+def _own_name(e: Entity) -> str:
+    """The name without the id the connector adds when two objects share a name."""
+    return str(e.attributes.get("shared_name") or e.name)
+
+
 def _find(c: Connector, ref: str, types: tuple[EntityType, ...]) -> Entity | None:
+    """By id, then by exact name, then by part of a name. Never guesses between several."""
     ref_l = ref.strip().lower()
     pool = [e for t in types for e in c.entities(t)]
-    exact = next((e for e in pool if ref_l in (e.id.lower(), e.name.lower())), None)
-    return exact or next((e for e in pool if ref_l in e.name.lower()), None)
+    tests: tuple[Callable[[Entity], bool], ...] = (
+        lambda e: ref_l == e.id.lower(),
+        lambda e: ref_l in (e.name.lower(), _own_name(e).lower()),
+        lambda e: bool(ref_l) and ref_l in e.name.lower(),
+    )
+    for test in tests:
+        hits = [e for e in pool if test(e)]
+        if len(hits) > 1:
+            some = ", ".join(f"{e.name} (id {e.id})" for e in hits[:5])
+            raise ConnectorError(f"{ref!r} matches {len(hits)} objects, pass an id: {some}")
+        if hits:
+            return hits[0]
+    return None
+
+
+def _day(v: Any, zone: ZoneInfo) -> date | None:
+    """The account's calendar day of a flight date. A time without a zone is account time."""
+    if not v:
+        return None
+    at = datetime.fromisoformat(str(v))
+    return (at if at.tzinfo is None else at.astimezone(zone)).date()
+
+
+def _under(rate: Any, floor: Any) -> bool:
+    """Is this rate under this floor? Unknown (so no) when the currencies differ."""
+    r, f = _amount(rate), _amount(floor)
+    units = {v["currency"] for v in (rate, floor) if isinstance(v, dict) and v.get("currency")}
+    return bool(r and f and r < f and len(units) < 2)
+
+
+def _why_paused(e: Entity) -> str:
+    by = e.attributes.get("paused_by")
+    return f"{e.status}, because {by} is not active" if by else e.status
 
 
 class Account:
@@ -116,6 +154,31 @@ class Account:
     def pair(self, st: Entity, dt: Entity) -> MetricRow | None:
         return self.pairs.get((st.name, dt.name))
 
+    def ahead(self, st: Entity, me: dict[str, Any]) -> list[dict[str, Any]]:
+        """Demand asked before this tag. A tier is asked all at once, except on VPAID supply tags,
+        which go through a tier by priority."""
+
+        def place(p: dict[str, Any]) -> tuple[int, int]:
+            by_priority = st.attributes.get("calls_one_by_one")
+            return p.get("tier", 1), p.get("priority", 1) if by_priority else 0
+
+        return [p for p in self.waterfall(st) if place(p) < place(me)]
+
+    def delivered(self, dt: Entity, since: date) -> float:
+        """Impressions from the start of the flight to the end of the window."""
+        known = dt.attributes.get("delivered_impressions")
+        if known is not None:
+            return float(known)
+        if since > self.end:
+            return 0.0
+        q = ReportQuery(
+            start_date=since,
+            end_date=self.end,
+            filters={Dimension.DEMAND: [dt.id]},
+            timezone=self.c.timezone,
+        )
+        return sum(r.impressions for r in self.c.report(q).rows)
+
     def total(self, dt: Entity) -> MetricRow:
         return sum_rows([r for (_, d), r in self.pairs.items() if d == dt.name], {})
 
@@ -142,6 +205,7 @@ class Account:
                     "errors": round(r.errors),
                     "share": round(r.errors / total, 3),
                     "meaning": explain(code).meaning,
+                    "fix": explain(code).fix,
                 }
             )
         return out
@@ -150,17 +214,19 @@ class Account:
 # --------------------------------------------------------------------------- delivery doctor
 
 
-def _pacing(dt: Entity, today: date, zone: ZoneInfo, recent_daily: float) -> dict[str, Any] | None:
-    a = dt.attributes
-    goal = a.get("goal_impressions")
-    if not goal or not a.get("start") or not a.get("end"):
+def _pacing(acc: Account, dt: Entity, today: date, recent_daily: float) -> dict[str, Any] | None:
+    a, zone = dt.attributes, ZoneInfo(acc.c.timezone)
+    goal, start, end = (
+        a.get("goal_impressions"),
+        _day(a.get("start"), zone),
+        _day(a.get("end"), zone),
+    )
+    if not goal or not start or not end:
         return None
-    start = datetime.fromisoformat(a["start"]).astimezone(zone).date()
-    end = datetime.fromisoformat(a["end"]).astimezone(zone).date()
     total_days = max(1, (end - start).days + 1)
     elapsed = min(total_days, max(0, (today - start).days))
     left = max(0, (end - today).days + 1)
-    delivered = float(a.get("delivered_impressions") or 0)
+    delivered = acc.delivered(dt, start)
     expected = goal * elapsed / total_days
     projected = delivered + recent_daily * left
     return {
@@ -199,22 +265,37 @@ def diagnose_demand_tag(acc: Account, dt: Entity, today: date) -> dict[str, Any]
         )
 
     fill = mine.fill_rate or 0.0
-    pacing = _pacing(dt, today, zone, mine.impressions / acc.days)
+    pacing = _pacing(acc, dt, today, mine.impressions / acc.days)
     rate = _amount(dt.attributes.get("rate"))
 
+    starts, ends = (_day(dt.attributes.get(k), zone) for k in ("start", "end"))
     if dt.status != "active":
         cause(
             "not_active",
-            float("inf") if not mine.impressions else mine.impressions,
-            f"The demand tag is {dt.status}, so it cannot serve.",
+            mine.impressions,
+            f"The demand tag is {_why_paused(dt)}, so it cannot serve.",
             "Activate it (pause_or_resume), after checking why it was stopped.",
         )
-    if pacing and pacing["flight"]["days_left"] == 0:
+    if starts and starts > today:
+        cause(
+            "not_started",
+            0,
+            f"The flight starts on {starts}.",
+            "Nothing to fix before then; check the start date against the IO.",
+        )
+    if ends and ends < today:
         cause(
             "flight_over",
             0,
-            f"The flight ended on {pacing['flight']['end']}.",
+            f"The flight ended on {ends}.",
             "Extend the end date if the campaign should still run.",
+        )
+    if supply and all(st.status != "active" for st in supply):
+        cause(
+            "supply_not_active",
+            0,
+            "Every supply tag it runs on is paused: " + ", ".join(st.name for st in supply) + ".",
+            "Activate the supply tags, or add the tag to active ones.",
         )
     if not supply:
         cause(
@@ -231,11 +312,7 @@ def diagnose_demand_tag(acc: Account, dt: Entity, today: date) -> dict[str, Any]
     for st in supply:
         wf = acc.waterfall(st)
         me = next(p for p in wf if p["demand_tag_id"] == dt.id)
-        ahead = [
-            p
-            for p in wf
-            if (p.get("tier", 1), p.get("priority", 1)) < (me.get("tier", 1), me.get("priority", 1))
-        ]
+        ahead = acc.ahead(st, me)
         s_row, row = acc.by_supply.get(st.name), acc.pair(st, dt)
         reach = _rate(row.requests if row else 0.0, s_row.requests if s_row else 0.0)
         reach_rows.append(
@@ -282,7 +359,7 @@ def diagnose_demand_tag(acc: Account, dt: Entity, today: date) -> dict[str, Any]
             worst = max(reach_rows, key=lambda r: r["tags_ahead"])
             finding = (
                 f"It sits in tier {worst['tier']} on {worst['supply_tag']}, behind "
-                f"{worst['tags_ahead']} tag(s) in higher tiers that take the request first, and "
+                f"{worst['tags_ahead']} tag(s) that are asked first, and "
                 f"it fills only {fill:.1%} of the requests it is offered. A tag with a goal that "
                 "is behind pace should not wait in line behind open demand."
             )
@@ -345,8 +422,8 @@ def diagnose_demand_tag(acc: Account, dt: Entity, today: date) -> dict[str, Any]
             mine.errors * max(fill, 0.3),
             f"{error_rate:.1%} of requests end in a VAST error (peers: {med_error:.1%})"
             + (f"; most common: {codes[0]['code']} ({codes[0]['meaning']})." if codes else "."),
-            "Run ss_vast_errors for the codes and the usual causes, and test the tag with "
-            "vast-inspector.",
+            (f"{codes[0]['fix']} " if codes else "")
+            + "ss_vast_errors lists every code; vast-inspector tests the tag itself.",
             error_rate=_r(error_rate),
             peer_median=_r(med_error),
             top_codes=codes,
@@ -354,7 +431,7 @@ def diagnose_demand_tag(acc: Account, dt: Entity, today: date) -> dict[str, Any]
     under: list[dict[str, Any]] = []
     for st in supply:
         floor = _amount(st.attributes.get("floor"))
-        if floor is not None and rate is not None and 0 < rate < floor:
+        if _under(dt.attributes.get("rate"), st.attributes.get("floor")):
             under.append({"supply_tag_id": st.id, "supply_tag": st.name, "floor": floor})
     if under:
         reqs = 0.0
@@ -380,7 +457,7 @@ def diagnose_demand_tag(acc: Account, dt: Entity, today: date) -> dict[str, Any]
             bid_rate=_r(mine.bid_rate),
             peer_median=_r(med_bid),
         )
-    if not mine.requests and dt.status == "active" and supply:
+    if not mine.requests and supply and not causes:
         cause(
             "no_requests",
             0,
@@ -389,7 +466,8 @@ def diagnose_demand_tag(acc: Account, dt: Entity, today: date) -> dict[str, Any]
             "Check its targeting, budget and frequency caps, and that the supply tags are active.",
         )
 
-    causes.sort(key=lambda x: -x["impressions_at_stake_per_day"])
+    # What stops the tag outright comes before what only slows it down.
+    causes.sort(key=lambda x: (x["cause"] not in STOPPED, -x["impressions_at_stake_per_day"]))
     for i, x in enumerate(causes, start=1):
         x["rank"] = i
     name = f"{dt.name} ({dt.id})"
@@ -465,6 +543,8 @@ def diagnose_supply_tag(acc: Account, st: Entity) -> dict[str, Any]:
                 "demand_tag": dt.name if dt else p["demand_tag_id"],
                 "status": dt.status if dt else "missing",
                 "rate": rate,
+                "under_floor": dt is not None
+                and _under(dt.attributes.get("rate"), st.attributes.get("floor")),
                 "timeout_ms": dt.attributes.get("timeout_ms") if dt else None,
                 "share_of_requests_reaching_it": _r(_rate(r.requests, total.requests)),
                 "fill_rate": _r(r.fill_rate),
@@ -475,6 +555,15 @@ def diagnose_supply_tag(acc: Account, st: Entity) -> dict[str, Any]:
             }
         )
     causes: list[dict[str, Any]] = []
+    if st.status != "active":
+        causes.append(
+            {
+                "cause": "not_active",
+                "requests_at_stake_per_day": round(total.requests / acc.days),
+                "finding": f"The supply tag is {st.status}, so it serves nothing.",
+                "fix": "Activate it, after checking why it was stopped.",
+            }
+        )
     unfilled = max(0.0, total.requests - total.impressions)
     wasted = sorted(rows, key=lambda r: -r["wasted_requests"])
     if wasted and wasted[0]["wasted_requests"] > 0.02 * (total.requests or 1):
@@ -489,7 +578,7 @@ def diagnose_supply_tag(acc: Account, st: Entity) -> dict[str, Any]:
                 "fixes it; check the errors with ss_vast_errors.",
             }
         )
-    under = [r for r in rows if floor and r["rate"] and 0 < r["rate"] < floor]
+    under = [r for r in rows if r["under_floor"]]
     if under:
         causes.append(
             {
@@ -527,7 +616,7 @@ def diagnose_supply_tag(acc: Account, st: Entity) -> dict[str, Any]:
                 "competitive separation (ss_pod_performance).",
             }
         )
-    causes.sort(key=lambda x: -x["requests_at_stake_per_day"])
+    causes.sort(key=lambda x: (x["cause"] not in STOPPED, -x["requests_at_stake_per_day"]))
     for i, x in enumerate(causes, start=1):
         x["rank"] = i
     fill = total.fill_rate or 0.0
@@ -557,7 +646,7 @@ def diagnose_supply_tag(acc: Account, st: Entity) -> dict[str, Any]:
 
 ALIASES = {
     "demand_tag_id": ("demand_tag_id", "tag_id", "springserve_tag_id"),
-    "name": ("name", "line_name", "demand_tag", "tag_name", "line_item", "placement"),
+    "name": ("name", "line_name", "demand_tag", "tag_name", "line_item", "placement", "line"),
     "start_date": ("start_date", "start", "flight_start"),
     "end_date": ("end_date", "end", "flight_end"),
     "goal_impressions": ("goal_impressions", "impressions", "goal", "booked_impressions"),
@@ -577,36 +666,8 @@ ANYWHERE = {"all", "worldwide", "global", "any", "ros"}
 
 
 def read_io(text_or_path: str) -> list[dict[str, str]]:
-    """Parse IO CSV text (or a path to a .csv file) into rows keyed by canonical field names."""
-    text = read_input(
-        text_or_path
-    )  # a path is read only if it is a table-like file (openads_core.files)
-    if (
-        text is text_or_path
-        and "\n" not in text
-        and text.strip().lower().endswith((".csv", ".tsv", ".txt"))
-    ):
-        raise ConnectorError(f"IO file not found: {text.strip()}")
-    reader = csv.DictReader(io.StringIO(text.strip()))
-    if not reader.fieldnames:
-        raise ConnectorError("the IO has no header row")
-    lookup: dict[str, str] = {}
-    for h in reader.fieldnames:
-        k = re.sub(r"[^a-z0-9]+", "_", h.strip().lower()).strip("_")
-        for field, names in ALIASES.items():
-            if k in names and field not in lookup.values():
-                lookup[h] = field
-                break
-    if not {"name", "demand_tag_id"} & set(lookup.values()):
-        raise ConnectorError("the IO needs a name or demand_tag_id column")
-    rows = []
-    for raw in reader:
-        row = {lookup[h]: (v or "").strip() for h, v in raw.items() if h in lookup}
-        if any(row.values()):
-            rows.append(row)
-    if not rows:
-        raise ConnectorError("the IO has no rows")
-    return rows
+    """Parse IO text (or a path to a table file) into rows keyed by canonical field names."""
+    return read_order(text_or_path, ALIASES, ("name", "demand_tag_id"))
 
 
 def _split(v: str) -> set[str]:
@@ -626,7 +687,9 @@ def check_tag(acc: Account, dt: Entity, today: date, pattern: str | None) -> lis
     direct = a.get("kind") == "direct" or bool(a.get("goal_impressions"))
     if dt.status != "active":
         issues.append(
-            _issue("status", "blocking", f"The tag is {dt.status}.", "Activate it before launch.")
+            _issue(
+                "status", "blocking", f"The tag is {_why_paused(dt)}.", "Activate it before launch."
+            )
         )
     if not supply:
         issues.append(
@@ -706,6 +769,15 @@ def check_tag(acc: Account, dt: Entity, today: date, pattern: str | None) -> lis
                 "Set the partner's VAST endpoint URL.",
             )
         )
+    elif a.get("kind") is None:  # live tags do not say whether SpringServe hosts the creative
+        issues.append(
+            _issue(
+                "vast_endpoint_url",
+                "medium",
+                "The tag has no VAST endpoint, which is right only if SpringServe hosts its creative.",
+                "Set the partner's VAST endpoint URL, or check that a creative is attached.",
+            )
+        )
     rate = _amount(a.get("rate"))
     if a.get("kind") != "house":
         if not rate:
@@ -716,7 +788,7 @@ def check_tag(acc: Account, dt: Entity, today: date, pattern: str | None) -> lis
             )
         for st in supply:
             floor = _amount(st.attributes.get("floor"))
-            if rate and floor and rate < floor:
+            if _under(a.get("rate"), st.attributes.get("floor")):
                 issues.append(
                     _issue(
                         "rate",
@@ -730,18 +802,19 @@ def check_tag(acc: Account, dt: Entity, today: date, pattern: str | None) -> lis
                     )
                 )
     timeout = a.get("timeout_ms")
-    if timeout is not None and timeout > SLOW_TIMEOUT_MS:
+    if timeout is not None and timeout > DEFAULT_TIMEOUT_MS:
         issues.append(
             _issue(
                 "timeout_ms",
                 "medium",
                 f"The timeout is {timeout} ms. A slow tag holds up every tag behind it in the "
                 "waterfall.",
-                f"Bring it to {SLOW_TIMEOUT_MS} ms or less unless the partner needs more.",
+                f"Bring it to {DEFAULT_TIMEOUT_MS} ms or less unless the partner needs more.",
                 value=timeout,
             )
         )
-    if a.get("tier") is None or a.get("priority") is None:
+    places = [p for st in supply for p in acc.waterfall(st) if p["demand_tag_id"] == dt.id]
+    if any(p.get("tier") is None or p.get("priority") is None for p in places):
         issues.append(
             _issue(
                 "priority",
@@ -769,24 +842,16 @@ def check_tag(acc: Account, dt: Entity, today: date, pattern: str | None) -> lis
                     "Put it in the advertiser's campaign.",
                 )
             )
-        if a.get("end"):
-            end = datetime.fromisoformat(a["end"]).astimezone(zone).date()
-            if end < today:
-                issues.append(
-                    _issue(
-                        "end_date",
-                        "blocking",
-                        f"The flight ended on {end}.",
-                        "Extend the end date.",
-                    )
-                )
-        if a.get("start") and a.get("end") and a["start"] > a["end"]:
-            issues.append(
-                _issue(
-                    "start_date", "blocking", "The start is after the end.", "Fix the flight dates."
-                )
-            )
-    if pattern and not re.search(pattern, dt.name):
+    start, end = _day(a.get("start"), zone), _day(a.get("end"), zone)
+    if end and end < today:
+        issues.append(
+            _issue("end_date", "blocking", f"The flight ended on {end}.", "Extend the end date.")
+        )
+    if start and end and start > end:
+        issues.append(
+            _issue("start_date", "blocking", "The start is after the end.", "Fix the flight dates.")
+        )
+    if pattern and not re.search(pattern, _own_name(dt)):
         issues.append(
             _issue(
                 "naming",
@@ -819,11 +884,7 @@ def _io_diff(acc: Account, row: dict[str, str], dt: Entity) -> list[dict[str, An
 
     for field, key in (("start_date", "start"), ("end_date", "end")):
         if row.get(field):
-            have = (
-                datetime.fromisoformat(a[key]).astimezone(zone).date().isoformat()
-                if a.get(key)
-                else "none"
-            )
+            have = str(_day(a.get(key), zone) or "none")
             if row[field] != have:
                 diff(field, row[field], have)
     if row.get("goal_impressions"):
@@ -836,19 +897,27 @@ def _io_diff(acc: Account, row: dict[str, str], dt: Entity) -> list[dict[str, An
         if want is not None and (have_r is None or abs(want - have_r) > 0.005):
             diff("cpm", f"{want:.2f}", "none" if have_r is None else f"{have_r:.2f}")
     if row.get("geo"):
-        want_g = {x.upper() for x in _split(row["geo"]) if x.lower() not in ANYWHERE}
+        want_g = {
+            normalise_country(x) or x.upper()
+            for x in _split(row["geo"])
+            if x.lower() not in ANYWHERE
+        }
         have_g = {
             str(x).upper() for x in a.get("countries") or [] if str(x).lower() not in ANYWHERE
         }
-        if want_g != have_g:
-            diff("geo", ", ".join(sorted(want_g)) or "all", ", ".join(sorted(have_g)) or "all")
+        avoided = {str(x).upper() for x in a.get("countries_excluded") or []}
+        if want_g != have_g or avoided:
+            have_text = ", ".join(sorted(have_g)) or "all"
+            if avoided:
+                have_text += " except " + ", ".join(sorted(avoided))
+            diff("geo", ", ".join(sorted(want_g)) or "all", have_text)
     if row.get("supply_tags"):
         want_s = {_norm(x) for x in _split(row["supply_tags"])}
         on = acc.supply_of(dt)
-        have_s = {_norm(s.name) for s in on} | {_norm(s.id) for s in on}
+        have_s = {_norm(_own_name(s)) for s in on} | {_norm(s.id) for s in on}
         missing = sorted(w for w in want_s if w not in have_s)
         extra = sorted(
-            s.name for s in on if _norm(s.name) not in want_s and _norm(s.id) not in want_s
+            s.name for s in on if _norm(_own_name(s)) not in want_s and _norm(s.id) not in want_s
         )
         if missing or extra:
             diff(
@@ -874,15 +943,20 @@ def qa_tags(
         pool = list(acc.demand.values())
         for row in io_rows:
             ref = row.get("demand_tag_id") or row.get("name") or ""
-            hit = next((d for d in pool if d.id == row.get("demand_tag_id")), None) or next(
-                (d for d in pool if _norm(d.name) == _norm(row.get("name", ""))), None
-            )
-            if hit is None:
+            by_id = [d for d in pool if d.id == row.get("demand_tag_id")]
+            name = _norm(row.get("name", ""))
+            hits = by_id or [d for d in pool if name and _norm(_own_name(d)) == name]
+            if len(hits) > 1:
+                ids = ", ".join(d.id for d in hits)
+                unmatched.append(f"{ref} (several tags have this name: {ids})")
+            elif not hits:
                 unmatched.append(ref)
+            elif hits[0].id in matched:
+                unmatched.append(f"{ref} (a second row for {hits[0].id})")
             else:
-                matched[hit.id] = row
-                if hit not in tags:
-                    tags.append(hit)
+                matched[hits[0].id] = row
+                if hits[0] not in tags:
+                    tags.append(hits[0])
     for dt in tags:
         issues = check_tag(acc, dt, today, pattern)
         if dt.id in matched:
@@ -939,13 +1013,14 @@ def floor_audit(acc: Account, today: date) -> dict[str, Any]:
             changed[ev.entity_id] = max(changed.get(ev.entity_id, ev.at), ev.at)
     findings: list[dict[str, Any]] = []
     rows: list[dict[str, Any]] = []
-    for st in acc.supply.values():
+    supply = [st for st in acc.supply.values() if st.status == "active"]
+    for st in supply:
         floor = _amount(st.attributes.get("floor"))
         total = acc.by_supply.get(st.name) or MetricRow()
         priced = []
         for p in acc.waterfall(st):
             dt = acc.demand.get(p["demand_tag_id"])
-            if dt is None or dt.attributes.get("kind") == "house":
+            if dt is None or dt.status != "active" or dt.attributes.get("kind") == "house":
                 continue
             priced.append((dt, _amount(dt.attributes.get("rate")), acc.pair(st, dt) or MetricRow()))
         imps = sum(r.impressions for _, _, r in priced)
@@ -987,8 +1062,9 @@ def floor_audit(acc: Account, today: date) -> dict[str, Any]:
                 "premium requests.",
             )
             continue
-        under = [(dt, rate, r) for dt, rate, r in priced if rate and rate < floor]
-        for dt, rate, r in under:
+        for dt, rate, r in priced:
+            if not _under(dt.attributes.get("rate"), st.attributes.get("floor")):
+                continue
             add(
                 "rate_under_floor",
                 "high",
@@ -1022,7 +1098,7 @@ def floor_audit(acc: Account, today: date) -> dict[str, Any]:
             )
     # Supply tags of one site and format with different floors.
     groups: dict[tuple[str, str], list[Entity]] = {}
-    for st in acc.supply.values():
+    for st in supply:
         if _amount(st.attributes.get("floor")) is not None:
             groups.setdefault(
                 (st.parent_id or "", str(st.attributes.get("format") or "")), []
@@ -1091,12 +1167,11 @@ def build(rt: Runtime) -> list[ToolSpec]:
         days: window ending yesterday (default 7).
         """
         acc, today = account(days)
-        dt = _find(acc.c, tag, (EntityType.DEMAND_TAG,))
-        if dt is not None:
-            return diagnose_demand_tag(acc, dt, today)
-        st = _find(acc.c, tag, (EntityType.SUPPLY_TAG,))
-        if st is not None:
-            return diagnose_supply_tag(acc, st)
+        hit = _find(acc.c, tag, (EntityType.DEMAND_TAG, EntityType.SUPPLY_TAG))
+        if hit is not None and hit.type == EntityType.DEMAND_TAG:
+            return diagnose_demand_tag(acc, acc.demand[hit.id], today)
+        if hit is not None:
+            return diagnose_supply_tag(acc, acc.supply[hit.id])
         raise ConnectorError(f"no demand tag or supply tag {tag!r} on SpringServe")
 
     def ss_qa_tags(

@@ -88,10 +88,11 @@ def build(rt: Runtime) -> list[ToolSpec]:
           country, device_id, vast_error_code, campaign_id, app_bundle, declared_domain,
           detected_domain, content_genre, channel_name, key:<name> (live supports all of
           SpringServe's dimensions; domain/app dimensions only for the last 7 days).
-        metrics: e.g. revenue, total_requests, opportunities, impressions, fill_rate,
-          opportunity_fill_rate, cpm, rpm, bids, wins, bid_rate, win_rate, timeouts,
-          timeout_rate, errors, error_rate, pod_time_requested, pod_time_filled,
-          pod_slot_requests, pod_slots_returned, pod_slot_request_fill_rate,
+        metrics: e.g. revenue, total_requests, usable_requests, demand_requests, opportunities,
+          impressions, fill_rate, opportunity_fill_rate, rpm (revenue per 1,000 impressions),
+          rpmr (revenue per 1,000 requests), cpm (cost per 1,000 impressions), bids, wins,
+          bid_rate, win_rate, timeouts, timeout_rate, errors, error_rate, pod_time_requested,
+          pod_time_filled, pod_slot_requests, pod_slots_returned, pod_slot_request_fill_rate,
           pod_time_request_fill_rate, ias_ivt_rate, cost, profit. Rates come back as fractions.
         filters: SpringServe filter params, e.g. {{"supply_tag_ids": ["st-601"]}},
           {{"device_ids": ["7"]}}, {{"country_codes": ["US"]}}.
@@ -130,6 +131,8 @@ def build(rt: Runtime) -> list[ToolSpec]:
         if supply_tag:
             s = supply_tag.lower()
             tags = [t for t in tags if t.id.lower() == s or s in t.name.lower()]
+            if not tags:
+                raise ConnectorError(f"no supply tag {supply_tag!r} on SpringServe")
         demand = {e.id: e for e in c.entities(EntityType.DEMAND_TAG)}
         partners = {e.id: e.name for e in c.entities(EntityType.DEMAND_PARTNER)}
         end = rt.yesterday()
@@ -141,7 +144,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
         waterfalls = []
         issues: list[str] = []
         for t in tags:
-            entries = []
+            entries: list[dict[str, Any]] = []
             for p in t.attributes.get("demand_tag_priorities", []):
                 dt = demand.get(p["demand_tag_id"])
                 used.add(p["demand_tag_id"])
@@ -171,9 +174,12 @@ def build(rt: Runtime) -> list[ToolSpec]:
                     issues.append(f"{t.name}: demand tag {p['demand_tag_id']} no longer exists")
                 elif dt.status != "active":
                     issues.append(f"{t.name}: {name} is {dt.status} but still in the waterfall")
-                elif r is None or r.requests == 0:
+                elif t.status == "active" and (r is None or r.requests == 0):
                     issues.append(f"{t.name}: {name} got no requests in the last {days} days")
                 entries.append(entry)
+            entries.sort(key=lambda e: (e["tier"], e["priority"]))
+            if not entries and t.status == "active":
+                issues.append(f"{t.name}: no demand tag in its waterfall")
             waterfalls.append(
                 {"supply_tag_id": t.id, "supply_tag": t.name, "status": t.status, "demand": entries}
             )
@@ -296,7 +302,8 @@ def build(rt: Runtime) -> list[ToolSpec]:
             },
             "comparison": {"start": pstart.isoformat(), "end": pend.isoformat()},
             "assumptions": [
-                "Rates use demand requests (calls that reached the partner) as the base.",
+                "Rates use demand requests (calls that reached the partner) as the base, except "
+                "win_rate, which is wins ÷ bids (SpringServe calls that Use %).",
                 "Revenue at risk = excess errors/timeouts over the median × requests × current "
                 "eCPM; a rough upper bound, not a forecast.",
             ],
@@ -325,18 +332,22 @@ def build(rt: Runtime) -> list[ToolSpec]:
         pods = [r for r in rows if r.pod_slots_requested > 0]
         tags = {e.name: e for e in c.entities(EntityType.SUPPLY_TAG)}
         by_name = {r.dimensions["ad_unit"]: r for r in pods}
+        native = c.native_report(
+            start, end, ["supply_tag_id"], ["pod_slots_returned"], None, "cumulative"
+        )
+        returned_by_id = {
+            str(x["supply_tag_id"]): float(x.get("pod_slots_returned") or 0) for x in native["rows"]
+        }
 
-        def card(r: MetricRow) -> dict[str, Any]:
-            returned = (r.pod_slots_filled + r.errors) / r.pod_slots_requested
+        def card(r: MetricRow, names: list[str]) -> dict[str, Any]:
+            returned = sum(returned_by_id.get(tags[n].id, 0.0) for n in names if n in tags)
             pods_req = r.pod_slots_requested
             return {
                 "pod_time_fill_rate": _rate(r.pod_time_fill_rate),
                 "slot_fill_rate": _rate(r.pod_slot_fill_rate),
-                "returned_rate": _rate(min(returned, 1.0)),
+                "returned_rate": _rate(min(returned / r.pod_slots_requested, 1.0)),
                 "unrendered_share_of_returned": _rate(
-                    r.errors / (r.pod_slots_filled + r.errors)
-                    if r.pod_slots_filled + r.errors
-                    else None
+                    max(0.0, 1 - r.pod_slots_filled / returned) if returned else None
                 ),
                 "pod_seconds_requested": round(r.pod_time_requested),
                 "pod_seconds_filled": round(r.pod_time_filled),
@@ -351,7 +362,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
                 "supply_tag": name,
                 "supply_tag_id": tags[name].id if name in tags else None,
                 "pod": tags[name].attributes.get("pod") if name in tags else None,
-                **card(r),
+                **card(r, [name]),
             }
             if (r.pod_time_fill_rate or 0) < min_time_fill:
                 weak.append(cd)
@@ -373,7 +384,11 @@ def build(rt: Runtime) -> list[ToolSpec]:
             rs = [by_name[n] for n in members if n in by_name]
             if rs:
                 routers.append(
-                    {"supply_router": router.name, "supply_tags": members, **card(sum_rows(rs))}
+                    {
+                        "supply_router": router.name,
+                        "supply_tags": members,
+                        **card(sum_rows(rs), members),
+                    }
                 )
         verdict = (
             f"{len(weak)} of {len(out)} pod supply tags are under "
@@ -507,6 +522,10 @@ def build(rt: Runtime) -> list[ToolSpec]:
         current = {p["demand_tag_id"]: dict(p) for p in st.attributes["demand_tag_priorities"]}
         for raw in priorities:
             p = raw if isinstance(raw, Priority) else Priority.model_validate(raw)
+            if p.demand_tag_id not in current:
+                tag = c.entity(p.demand_tag_id)
+                if tag is None or tag.type != EntityType.DEMAND_TAG:
+                    raise ConnectorError(f"no demand tag {p.demand_tag_id!r}")
             current[p.demand_tag_id] = p.model_dump()
         merged = sorted(current.values(), key=lambda p: (p["tier"], p["priority"]))
         wa = WriteAction(

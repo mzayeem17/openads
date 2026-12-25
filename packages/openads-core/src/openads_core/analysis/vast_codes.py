@@ -1,7 +1,8 @@
 """IAB VAST error codes (VAST 2.0–4.3) with the usual cause and fix, in ad-ops language.
 
-Source: IAB Tech Lab VAST 4.3, section "VAST Error Codes". Codes outside the IAB range (for
-example SpringServe's own 1xxx codes) are reported as platform-specific.
+Source: IAB Tech Lab VAST 4.3, section "VAST Error Codes", and SpringServe's public "VAST Error
+Codes" page for its own 13xx-16xx codes (checked 2026-12-25). Other codes are reported as
+platform-specific.
 """
 
 from __future__ import annotations
@@ -231,6 +232,112 @@ _CODES = [
 ]
 
 VAST_CODES: dict[str, VastCode] = {c.code: c for c in _CODES}
+
+# SpringServe codes that mean the same thing share one entry: (codes, meaning, usual cause, fix).
+_SPRINGSERVE = [
+    (
+        "1301 1319 1531 1532 1604 1624 1632",
+        "The partner returned no bid or an empty response",
+        "Rarely a fault in the tag: targeting, the floor or missing macros leave nothing to buy.",
+        "Check the partner's targeting, the floor and the macros the tag passes.",
+    ),
+    (
+        "1302 1304 1308 1309 1312 1315 1316 1317 1321 1516 1517 1518 1519 1520 1605 1607 1611 1612 "
+        "1638 1644 1645",
+        "The request or wrapper chain timed out",
+        "A slow endpoint, a long wrapper chain, or too short a timeout.",
+        "Ask the partner about latency and wrapper depth; then compare the tag's timeout.",
+    ),
+    (
+        "1303 1305 1306 1307 1313 1318 1606 1608 1609 1610",
+        "The partner's endpoint returned an HTTP error",
+        "The endpoint is down, blocked or wrongly addressed.",
+        "Open the endpoint yourself and send the partner the status code.",
+    ),
+    (
+        "1310 1615 1616",
+        "The bid was below the floor",
+        "The partner bids less than the supply tag's or pricing rule's floor.",
+        "Compare the partner's bids with the floor; lower the floor or agree a higher price.",
+    ),
+    (
+        "1311",
+        "Ad on plain http for a secure page",
+        "The response contains http:// URLs.",
+        "Ask the partner for https:// media and trackers.",
+    ),
+    (
+        "1501 1502 1503 1504 1505 1506 1507 1508 1509 1510 1320 1323 1521 1522 1523 1524 1525 1526 "
+        "1527 1528 1529 1530",
+        "The ad loaded but could not be started in the player",
+        "A creative, VPAID unit or player SDK failed.",
+        "Test the tag in the player; ask the partner for plain VAST with MP4 files.",
+    ),
+    (
+        "1511 1601 1602 1622",
+        "The response was not valid",
+        "Broken XML or JSON, or a required element is missing.",
+        "Run the tag through a VAST validator and send the partner the failing element.",
+    ),
+    (
+        "1603",
+        "VAST version not supported",
+        "The partner answers in a version the supply tag does not accept.",
+        "Compare the VAST version on the supply tag with the partner's response.",
+    ),
+    (
+        "1314 1613 1620 1621 1631",
+        "The endpoint, wrapper or request URL is wrong",
+        "Spaces, bad characters or missing parameters in a URL.",
+        "Check the endpoint URL and macros on the demand tag, then the partner's wrapper.",
+    ),
+    (
+        "1614",
+        "Too many wrappers",
+        "The ad was resold more often than SpringServe follows (3 wrappers).",
+        "Ask the partner for a shorter path to the ad.",
+    ),
+    (
+        "1619",
+        "The ad has no duration",
+        "Pods need a Duration element in the VAST.",
+        "Ask the partner to add the duration.",
+    ),
+    (
+        "1623 1626 1627 1628 1637 1639 1640",
+        "The ad was left out of the pod",
+        "The pod was full, the ad did not fit, or it repeated another ad or a competitor.",
+        "Compare the pod's length, slots and duplicate rules with the ads this partner returns.",
+    ),
+    (
+        "1629 1630 1641",
+        "The ad's duration is not allowed",
+        "Longer or shorter than the slot or the duration targeting allows.",
+        "Agree the allowed durations with the partner or widen the slot limits.",
+    ),
+    (
+        "1625 1642 1643 1646",
+        "The ad's format is not allowed here",
+        "VPAID, bitrate, file type or volume is outside the tag's rules.",
+        "Ask the partner for files that match, or relax the media-file targeting.",
+    ),
+    ("1633", "The bid lost on price", "Another bid was higher.", "Nothing to fix; this is normal."),
+    (
+        "1634 1635 1636 1648 1649 1650 1651",
+        "The advertiser or its category is blocked",
+        "An ad quality rule on the supply or demand tag excludes it.",
+        "Check the block lists and brand-safety settings under Targeting, Ad Quality.",
+    ),
+    (
+        "1647",
+        "The bid was above the highest price allowed",
+        "A maximum bid is set.",
+        "Check the maximum bid setting.",
+    ),
+]
+VAST_CODES.update(
+    {c: VastCode(c, m, cause, fix) for codes, m, cause, fix in _SPRINGSERVE for c in codes.split()}
+)
 
 
 def explain(code: str | int) -> VastCode:
