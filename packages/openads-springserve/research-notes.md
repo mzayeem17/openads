@@ -20,3 +20,19 @@ What the SpringServe connector was built against, checked on 2026-12-06. Re-chec
 | Changelog | **`GET /api/v1/changelogs`** (v1). Params: `time` (today, yesterday, last_7_days, last_30_days, last_year), `user=exclude_system_updates`, `versioned_type` (SupplyTag, DemandTag, Pod, …), `change_type`. Paginated `{results, total_pages}`; each result has `versioned_type`, `versioned_id`, `description`, `change_type`, `updated_at`, `user{email}`. | https://springserve.atlassian.net/wiki/spaces/SSD/pages/4047339521/Changelog+API |
 | Macros | Capital letters in double curly brackets. Used by the tag QA: `{{CACHEBUSTER}}` (also `{{TIMESTAMP}}`), `{{APP_BUNDLE}}`, `{{APP_NAME}}`, `{{APP_STORE_URL}}`, `{{DEVICE_ID}}` (`_UUID`, `_HASHED` variants), `{{WIDTH}}`, `{{HEIGHT}}`. Checked 2026-12-07. | https://springserve.atlassian.net/wiki/spaces/SSD/pages/1573158912/Macros |
 | Bid-range report | No bid-landscape report found in the Reporting API; the Floor Lab estimates the price curve from eCPM per demand tag, or reads a bid-range CSV. | Reporting API page |
+
+## Checked again on 2026-12-25 (public Confluence pages: Reporting API, Reporting Glossary, object pages, changelog, error codes)
+
+| Item | Finding |
+| --- | --- |
+| Rate bases | Supply reports divide by **usable requests** (fill, error and timeout rate); demand reports divide by demand requests. `win_rate` is wins ÷ demand requests and `use_rate` is wins ÷ bids. |
+| Money rates | `rpm` = revenue ÷ impressions × 1,000; `cpm` = cost ÷ impressions × 1,000; `rpmr` = revenue ÷ requests × 1,000. |
+| Floor | A supply tag's floor is `rpm_floor` (`openrtb_floor` for OpenRTB demand). `rate` is what the publisher is paid, not the floor. |
+| Tier | Tier 0 is valid. Tier and priority belong to the supply tag's `demand_tag_priorities`, not to the demand tag. |
+| Budgets | A list: `budgets: [{budget_metric, budget_period, budget_pacing, budget_value}]`. Flat budget fields are still read for older replies. |
+| Campaigns | Status, rate, flight and countries can be set on the campaign; its demand tags inherit them. |
+| Timeout | 3,000 ms when nobody sets one. |
+| Changelog | `versioned_id` of a `Pod` is the pod's own ID, not the supply tag's. The page does not say in which time zone the windows are counted, so the connector asks for a day more. |
+| Error codes | SpringServe's own codes are 13xx to 16xx; they are listed in `openads_core/vast_codes.py`. |
+
+Not checked against a real account: none was available.

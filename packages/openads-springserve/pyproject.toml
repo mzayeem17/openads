@@ -52,6 +52,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "tests/test_ops.py" = ["E501"]
 "tests/ss_world.py" = ["E501"]
 "tests/test_cases.py" = ["E501"]
+"tests/test_limits.py" = ["E501"]
 "tests/test_properties.py" = ["E501"]
 
 [tool.mypy]
