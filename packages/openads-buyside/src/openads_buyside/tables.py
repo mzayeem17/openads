@@ -30,10 +30,11 @@ CURRENCY: Aliases = {
     "currency": ("currency", "currency code", "customer currencycode", "advertiser currency")
 }
 DATES = ("date", "start", "end")
-AMOUNTS = ("spend", "cost", "budget", "revenue", "floor", "avg_bid", "value")
+# Conversions are here, not with the counts: attribution splits them, so 0.333 is a third of one.
+AMOUNTS = ("spend", "cost", "budget", "revenue", "floor", "avg_bid", "value", "conversions")
 COUNTS = (
     *("impressions", "imp_goal", "clicks", "bids", "bid_requests"),
-    *("below_floor", "creative_blocked", "conversions"),
+    *("below_floor", "creative_blocked"),
 )
 # DV360 ends a file with the settings it was run with.
 FOOTER = re.compile(r"(report time|date range|group by|filter by|mrc accredited metrics)\b", re.I)

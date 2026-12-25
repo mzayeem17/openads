@@ -1739,7 +1739,7 @@ def k_euro_supply_report() -> Pair:
 
 
 @pytest.mark.parametrize("name", list(FIRST))
-def test_known_answer(name: str) -> None:
+def test_first(name: str) -> None:
     got, right = FIRST[name]()
     assert got == right
 
