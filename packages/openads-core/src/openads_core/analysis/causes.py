@@ -64,6 +64,8 @@ def score_changes(
         elif delta >= timedelta(0):
             timing = math.exp(-delta.total_seconds() / 3600 / 6)
             when = f"{_hours(delta)} before the drop started"
+        elif delta > -timedelta(hours=1):  # the start is only known to the hour
+            timing, when = 0.9, "in the hour the drop started"
         else:
             timing = 0.1
             when = f"{_hours(delta)} after the drop started"

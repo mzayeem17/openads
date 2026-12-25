@@ -50,6 +50,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 # Long finding sentences read better on one line.
 "src/openads_springserve/ops.py" = ["E501"]
 "tests/test_ops.py" = ["E501"]
+"tests/ss_world.py" = ["E501"]
+"tests/test_cases.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

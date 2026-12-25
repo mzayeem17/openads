@@ -117,7 +117,8 @@ def test_qa_finds_the_planted_tag_mistakes(rt: Runtime) -> None:
     assert any("plain http" in i["finding"] for i in by["dt-8003"]["issues"])
     checks = [(i["check"], i["severity"]) for i in by["dt-8005"]["issues"]]
     assert ("vast_endpoint_url", "high") in checks and ("rate", "high") in checks
-    assert ("timeout_ms", "medium") in checks and checks[0][1] == "high", "worst first"
+    assert "timeout_ms" not in dict(checks), "2,500 ms is under SpringServe's default of 3 seconds"
+    assert checks[0][1] == "high", "worst first"
     assert by["dt-8002"]["result"] == "pass" and by["dt-8002"]["issues"] == []
     assert by["dt-8006"]["result"] == "pass", "a house tag needs no rate"
     assert r["failed"] == 3 and r["passed"] == 3 and r["verdict"].startswith("3 of 6")
@@ -181,12 +182,17 @@ def test_check_tag_blocking_cases(rt: Runtime) -> None:
     found = {i["check"]: i["severity"] for i in ops.check_tag(acc, broken, END, None)}
     assert found["status"] == found["supply"] == found["end_date"] == "blocking"
     assert found["start_date"] == "blocking" and found["rate"] == "high"
-    assert found["goal_impressions"] == "high" and found["priority"] == "medium"
+    assert found["goal_impressions"] == "high"
     assert found["campaign"] == "low"
     no_url = dt.model_copy(
         update={"attributes": {"kind": "programmatic", "tier": 1, "priority": 1}}
     )
     assert ops.check_tag(acc, no_url, END, None)[0]["check"] == "vast_endpoint_url"
+    st = c.entity("st-601")
+    assert st is not None
+    unplaced = {"demand_tag_priorities": [{"demand_tag_id": "dt-8004"}]}
+    acc.supply = {st.id: st.model_copy(update={"attributes": unplaced})}
+    assert "priority" in {i["check"] for i in ops.check_tag(acc, dt, END, None)}
 
 
 # ------------------------------------------------------------------ floor audit

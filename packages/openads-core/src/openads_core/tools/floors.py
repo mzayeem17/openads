@@ -9,7 +9,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from openads_core.analysis import floors as F
-from openads_core.connectors.base import Connector, ConnectorError
+from openads_core.connectors.base import Connector, ConnectorError, UnsupportedError
 from openads_core.files import read_input
 from openads_core.model import Dimension, Entity, EntityType, MetricRow, ReportQuery, sum_rows
 from openads_core.runtime import Runtime
@@ -149,7 +149,10 @@ class Scope:
 
     def priced(self, start: date, end: date) -> tuple[list[F.Source], float, float]:
         """Demand sources a floor applies to, plus impressions and revenue of the rest."""
-        rows = self.query(start, end, [Dimension.DEMAND, Dimension.DEMAND_CHANNEL])
+        try:
+            rows = self.query(start, end, [Dimension.DEMAND, Dimension.DEMAND_CHANNEL])
+        except UnsupportedError:  # SpringServe has no channels: its floors apply to all demand
+            rows = self.query(start, end, [Dimension.DEMAND])
         sources: dict[str, list[float]] = {}
         other_i = other_r = 0.0
         for r in rows:

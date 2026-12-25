@@ -19,16 +19,12 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from openads_core.connectors.base import Connector, ConnectorError
-from openads_core.files import csv_rows, read_input
 from openads_core.model import Entity, EntityType
 from openads_core.reconcile.importer import (
-    TOTAL_WORDS,
-    date_order,
-    decimal_comma,
     normalise_country,
     normalise_device,
-    parse_date,
     parse_number,
+    read_order,
 )
 from openads_core.reconcile.match import same_numbers
 from openads_core.tools.adops import _score
@@ -304,58 +300,9 @@ FIELD_SEVERITY = {
 }
 
 
-def _key(h: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", h.strip().lower()).strip("_")
-
-
 def read_io(text_or_path: str) -> list[dict[str, str]]:
-    """Parse IO CSV text (or a path to a .csv file) into rows keyed by canonical field names."""
-    # A path is read only if it is a table-like, non-hidden file (openads_core.files).
-    text = read_input(text_or_path)
-    looks_like_file = text.strip().lower().endswith((".csv", ".tsv", ".txt"))
-    if text is text_or_path and "\n" not in text and looks_like_file:
-        raise ConnectorError(f"IO file not found: {text.strip()}")
-    grid = csv_rows(text)
-    if not grid:
-        raise ConnectorError("the IO has no header row")
-
-    def columns(cells: list[str]) -> dict[int, str]:
-        found: dict[int, str] = {}
-        for i, h in enumerate(cells):
-            for field, names in ALIASES.items():
-                if _key(h) in names and field not in found.values():
-                    found[i] = field
-                    break
-        return found
-
-    # A title block often comes first; the header is the first row with two known columns.
-    head = next((i for i, r in enumerate(grid[:30]) if len(columns(r)) >= 2), 0)
-    lookup = columns(grid[head])
-    if not {"line_name", "line_item_id"} & set(lookup.values()):
-        raise ConnectorError("the IO needs a line name or line_item_id column")
-    rows = []
-    for raw in grid[head + 1 :]:
-        row = {f: raw[i].strip() for i, f in lookup.items() if i < len(raw)}
-        row = {f: v for f, v in row.items() if v.lower() not in BLANK}
-        label = row.get("line_name") or row.get("line_item_id") or raw[0]
-        if any(row.values()) and label.strip(" :").lower() not in TOTAL_WORDS:
-            rows.append(row)
-    if not rows:
-        raise ConnectorError("the IO has no line rows")
-    order = date_order([r[f] for r in rows for f in ("start_date", "end_date") if r.get(f)])
-    figures = ("goal_impressions", "cpm")
-    comma = decimal_comma(*([r.get(f, "") for r in rows] for f in figures))
-    for row in rows:
-        for f in figures:
-            if (n := parse_number(row.get(f), comma)) is not None:
-                row[f] = f"{n:.15g}"
-        for f in ("start_date", "end_date"):
-            if row.get(f):
-                d = parse_date(row[f], order)
-                if d is None:
-                    raise ConnectorError(f"cannot read the date {row[f]!r}; write it as YYYY-MM-DD")
-                row[f] = d.isoformat()
-    return rows
+    """Parse IO text (or a path to a table file) into rows keyed by canonical field names."""
+    return read_order(text_or_path, ALIASES, ("line_name", "line_item_id"))
 
 
 def number(row: dict[str, str], field: str) -> float:
@@ -378,7 +325,6 @@ def _split(v: str) -> set[str]:
     return {x.strip() for x in re.split(r"[;,|/]", v) if x.strip()}
 
 
-BLANK = ("-", "–", "—", "n/a", "tbc", "tbd")
 NO_CAP = ("none", "no", "no cap", "uncapped", "unlimited")
 ANYWHERE = {"all", "worldwide", "global", "any", "ros"}
 

@@ -7,6 +7,7 @@ connector to answer ``ss_report`` calls written in SpringServe's names.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from openads_core.model import Dimension, MetricRow
 
@@ -60,6 +61,7 @@ DOMAIN_DATE_RANGES = ("Today", "Yesterday", "Last 7 Days")
 UNIFIED_METRICS = [
     "revenue",
     "total_requests",
+    "usable_requests",
     "demand_requests",
     "impressions",
     "bids",
@@ -70,7 +72,7 @@ UNIFIED_METRICS = [
     "pod_time_requested",
     "pod_time_filled",
     "pod_slot_requests",
-    "pod_slot_request_fill_rate",
+    "pod_slots_returned",
 ]
 
 RATE_METRICS = {
@@ -94,11 +96,19 @@ RATE_METRICS = {
 }
 
 
-def normalise_rate(name: str, value: float | None) -> float | None:
-    """SpringServe has returned rates as percents (13.66) and as fractions (0.1366)."""
-    if value is None or name not in RATE_METRICS:
-        return value
-    return value / 100 if value > 1.0 else value
+def as_fractions(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """SpringServe has returned rates as percents (13.66) and as fractions (0.1366).
+
+    One report uses one style, so a rate well over 1 anywhere means all of them are percents.
+    shortcut: a percent report in which every rate is under 1.5% reads as fractions.
+    """
+    rates = [(r, k) for r in rows for k, v in r.items() if k in RATE_METRICS and v is not None]
+    if not any(float(r[k]) > 1.5 for r, k in rates):
+        return rows
+    return [
+        {k: float(v) / 100 if k in RATE_METRICS and v is not None else v for k, v in r.items()}
+        for r in rows
+    ]
 
 
 def _r(x: float | None, scale: float = 1.0) -> float | None:
@@ -115,12 +125,14 @@ METRIC_FROM_ROW: dict[str, Callable[[MetricRow], float | None]] = {
     "total_impressions": lambda r: r.impressions,
     "fill_rate": lambda r: r.fill_rate,
     "opportunity_fill_rate": lambda r: r.fill_rate,
-    "cpm": lambda r: r.ecpm,
-    "rpm": lambda r: r.rpm,
+    "rpm": lambda r: r.ecpm,
+    "rpmr": lambda r: r.rpm,
+    "usable_requests": lambda r: r.requests,
     "bids": lambda r: r.bids,
     "wins": lambda r: r.wins,
     "bid_rate": lambda r: r.bid_rate,
-    "win_rate": lambda r: r.win_rate,
+    "win_rate": lambda r: r.wins / r.requests if r.requests else None,
+    "use_rate": lambda r: r.win_rate,
     "errors": lambda r: r.errors,
     "error_rate": lambda r: r.error_rate,
     "timeouts": lambda r: r.timeouts,
@@ -138,4 +150,4 @@ METRIC_FROM_ROW: dict[str, Callable[[MetricRow], float | None]] = {
     ),
 }
 
-DEFAULT_NATIVE_METRICS = ["total_requests", "impressions", "fill_rate", "revenue", "cpm", "rpm"]
+DEFAULT_NATIVE_METRICS = ["total_requests", "impressions", "fill_rate", "revenue", "rpm", "rpmr"]
