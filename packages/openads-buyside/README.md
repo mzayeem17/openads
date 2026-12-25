@@ -11,7 +11,7 @@
 
 *OpenAds by Zayeem.* Part of the OpenAds family: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve), [OpenAds core](https://github.com/mzayeem17/openads/tree/main/packages/openads-core), [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) and [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator).
 
-> v0.1.3 · Read-only · No credentials: every tool works from a CSV, TSV or JSON export · Demo mode runs on synthetic data with no network
+> v0.1.4 · Read-only · No credentials: every tool works from a CSV, TSV or JSON export · Demo mode runs on synthetic data with no network
 
 ## Why this exists
 

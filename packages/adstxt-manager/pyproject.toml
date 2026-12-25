@@ -1,6 +1,6 @@
 [project]
 name = "adstxt-manager"
-version = "0.1.4"
+version = "0.1.5"
 description = "ads.txt / app-ads.txt manager: validates every line against ads.txt 1.1, cross-checks sellers.json, runs in bulk, diffs and monitors files, suggests cleanups and builds correct files. CLI, Python API and MCP server."
 readme = "README.md"
 license = "MIT"

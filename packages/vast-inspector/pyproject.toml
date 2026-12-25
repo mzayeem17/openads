@@ -1,6 +1,6 @@
 [project]
 name = "vast-inspector"
-version = "0.1.3"
+version = "0.1.4"
 description = "VAST / VMAP / CTV inspector: follows wrapper chains hop by hop, validates VAST 2.0–4.4, checks CTV and SSAI readiness, macros and trackers, and explains VAST error codes. CLI, Python API and MCP server."
 readme = "README.md"
 license = "MIT"

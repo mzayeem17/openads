@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.5 (2026-12-26)
+
+- Now caught: redirects by page reload, windows opened over the page, store links opened by script, autoplay sound, and miners with several workers.
+- No longer flagged: code that appears only in comments, JSON-LD or visible text.
+- Hostile input that took over a minute to scan no longer does.
+
 ## v0.1.4 (2026-12-25)
 
 - The project now lives in one repo, github.com/mzayeem17/openads. README links and images work on PyPI. No change to scans.

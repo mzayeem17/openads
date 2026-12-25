@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.4 (2026-12-26)
+
+- A capture that starts with a byte order mark opens.
+- Google's settings call is no longer counted as an ad request.
+- A malformed URL in a capture no longer stops the report.
+- Form values with special characters are read correctly.
+
 ## v0.1.0 (2026-12-07)
 
 First release.
