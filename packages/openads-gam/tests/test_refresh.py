@@ -9,6 +9,7 @@ from typing import Any
 
 import httpx
 import pytest
+from gam_contract import check
 from openads_core.cache import ReportCache
 from openads_core.connectors.base import ConnectorError
 from openads_core.guard import WriteGuard
@@ -72,7 +73,7 @@ def gam(fake: FakeGam) -> GamLiveConnector:
         "1234",
         tokens,
         cache=ReportCache(),
-        client=httpx.Client(transport=httpx.MockTransport(fake.handler)),
+        client=httpx.Client(transport=httpx.MockTransport(lambda r: check(r, fake.handler(r)))),
         sleep=lambda s: None,
     )
 
