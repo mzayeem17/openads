@@ -29,7 +29,7 @@ MAX_HOPS = 40
 SLOW_HOP_MS = 1000.0
 SLOW_CHAIN_MS = 3000.0
 
-_VMAP_OFFSET = re.compile(r"^(start|end|\d{1,2}:[0-5]\d:[0-5]\d(\.\d{1,3})?|\d{1,3}(\.\d+)?%|#\d+)$")
+_VMAP_OFFSET = re.compile(r"^(start|end|\d{1,2}:[0-5]\d:[0-5]\d(\.\d{1,3})?|(100(\.0+)?|\d{1,2}(\.\d+)?)%|#\d+)$")
 _BREAK_TYPES = {"linear", "nonlinear", "display"}
 
 

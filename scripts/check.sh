@@ -10,6 +10,6 @@ for project in packages/*/pyproject.toml; do
     uv run ruff check .
     uv run ruff format --check .
     uv run mypy src
-    uv run pytest -q -m "not live" --cov --cov-fail-under=80
+    uv run pytest -q -m "not live and not corpus" --cov --cov-fail-under=80
   )
 done

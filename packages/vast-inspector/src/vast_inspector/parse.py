@@ -26,6 +26,7 @@ from vast_inspector.models import (
     VmapDoc,
 )
 
+_DECLARATION = re.compile(r"^\s*\ufeff?\s*<\?xml\b[^>]*\?>")
 _DURATION = re.compile(r"^(\d{1,2}):([0-5]\d):([0-5]\d)(?:\.(\d{1,3}))?$")
 
 
@@ -93,7 +94,9 @@ def parse_duration(raw: str | None) -> float | None:
 
 
 def parse_xml(data: str | bytes) -> ET.Element:
-    data = data.strip().encode("utf-8") if isinstance(data, str) else data.strip()
+    if isinstance(data, str):  # text is already decoded, so an encoding declared for the original file is wrong now
+        data = _DECLARATION.sub("", data).encode("utf-8")
+    data = data.strip()
     if data.startswith(b"\xef\xbb\xbf"):
         data = data[3:]
     if not data:
@@ -302,7 +305,7 @@ def _parse_creative(c_el: ET.Element) -> list[Creative]:
     if nonlinear_ads is not None:
         shared_tracking = _tracking(nonlinear_ads)
         for nl in kids(nonlinear_ads, "NonLinear"):
-            duration = text(kid(nl, "MinSuggestedDuration")) or text(kid(nl, "Duration"))
+            duration = attr(nl, "minSuggestedDuration") or text(kid(nl, "Duration"))
             out.append(
                 Creative(
                     kind="nonlinear",
