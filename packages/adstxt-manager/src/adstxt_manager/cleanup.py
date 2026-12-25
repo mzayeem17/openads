@@ -111,7 +111,7 @@ def suggest_cleanup(
                 )
             )
             continue
-        if f.line in valid_lines:
+        if f.line in valid_lines or f.line in sug:  # a line can have several faults; repair it once
             continue
         raw = lines[f.line - 1] if f.line <= len(lines) else ""
         repaired = _try_fix(raw)
