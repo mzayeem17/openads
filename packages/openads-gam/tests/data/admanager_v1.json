@@ -37,6 +37,18 @@
    "request": null,
    "response": "GoogleAdsAdmanagerV1__ListChangeEventsResponse"
   },
+  "GET networks/N/childPublishers": {
+   "params": [
+    "filter",
+    "orderBy",
+    "pageSize",
+    "pageToken",
+    "parent",
+    "skip"
+   ],
+   "request": null,
+   "response": "GoogleAdsAdmanagerV1__ListChildPublishersResponse"
+  },
   "GET networks/N/companies": {
    "params": [
     "filter",
@@ -141,6 +153,21 @@
    ],
    "request": null,
    "response": "GoogleAdsAdmanagerV1__ListLineItemCreativeAssociationsResponse"
+  },
+  "GET networks/N/mcmEarnings:fetch": {
+   "params": [
+    "filter",
+    "month.day",
+    "month.month",
+    "month.year",
+    "orderBy",
+    "pageSize",
+    "pageToken",
+    "parent",
+    "skip"
+   ],
+   "request": null,
+   "response": "GoogleAdsAdmanagerV1__FetchMcmEarningsResponse"
   },
   "GET networks/N/operations/reports/runs/N": {
    "params": [
@@ -3558,6 +3585,139 @@
     }
    }
   },
+  "GoogleAdsAdmanagerV1__ChildPublisher": {
+   "type": "object",
+   "properties": {
+    "accountStatus": {
+     "type": "string",
+     "enum": [
+      "DELEGATION_ACCOUNT_STATUS_UNSPECIFIED",
+      "INVITED",
+      "DECLINED",
+      "APPROVED",
+      "CLOSED_BY_PUBLISHER",
+      "CLOSED_INVALID_ACTIVITY",
+      "CLOSED_POLICY_VIOLATION",
+      "DEACTIVATED_BY_AD_MANAGER",
+      "DISAPPROVED_DUPLICATE_ACCOUNT",
+      "DISAPPROVED_INELIGIBLE",
+      "PENDING_GOOGLE_APPROVAL",
+      "EXPIRED",
+      "INACTIVE"
+     ],
+     "readOnly": true
+    },
+    "addressVerificationStatus": {
+     "type": "string",
+     "enum": [
+      "CHILD_PUBLISHER_ADDRESS_VERIFICATION_STATUS_UNSPECIFIED",
+      "EXEMPT",
+      "EXPIRED",
+      "FAILED",
+      "PENDING",
+      "NOT_ELIGIBLE",
+      "VERIFIED"
+     ],
+     "readOnly": true
+    },
+    "approvalStatus": {
+     "type": "string",
+     "enum": [
+      "DELEGATION_APPROVAL_STATUS_UNSPECIFIED",
+      "APPROVED",
+      "CLOSED_BY_PUBLISHER",
+      "CLOSED_INVALID_ACTIVITY",
+      "CLOSED_POLICY_VIOLATION",
+      "DEACTIVATED_BY_AD_MANAGER",
+      "DISAPPROVED_DUPLICATE_ACCOUNT",
+      "DISAPPROVED_INELIGIBLE",
+      "PENDING_GOOGLE_APPROVAL"
+     ],
+     "readOnly": true
+    },
+    "approvedManageAccountRevenueShareMillipercent": {
+     "type": "string",
+     "format": "int64",
+     "readOnly": true
+    },
+    "childNetwork": {
+     "type": "string"
+    },
+    "delegationType": {
+     "type": "string",
+     "enum": [
+      "DELEGATION_TYPE_UNSPECIFIED",
+      "MANAGE_ACCOUNT",
+      "MANAGE_INVENTORY"
+     ]
+    },
+    "displayName": {
+     "type": "string"
+    },
+    "email": {
+     "type": "string"
+    },
+    "identityVerificationStatus": {
+     "type": "string",
+     "enum": [
+      "CHILD_PUBLISHER_IDENTITY_VERIFICATION_STATUS_UNSPECIFIED",
+      "EXEMPT",
+      "EXPIRED",
+      "FAILED",
+      "PENDING",
+      "NOT_ELIGIBLE",
+      "VERIFIED"
+     ],
+     "readOnly": true
+    },
+    "invitationStatus": {
+     "type": "string",
+     "enum": [
+      "DELEGATION_INVITATION_STATUS_UNSPECIFIED",
+      "ACCEPTED",
+      "EXPIRED",
+      "PENDING",
+      "REJECTED",
+      "WITHDRAWN",
+      "DEACTIVATED_BY_AD_MANAGER"
+     ],
+     "readOnly": true
+    },
+    "name": {
+     "type": "string"
+    },
+    "parentRevenueShareMillipercent": {
+     "type": "string",
+     "format": "int64"
+    },
+    "pendingOnboardingTasks": {
+     "type": "array",
+     "readOnly": true,
+     "items": {
+      "type": "string",
+      "enum": [
+       "CHILD_PUBLISHER_ONBOARDING_TASK_UNSPECIFIED",
+       "BILLING_PROFILE_CREATION",
+       "PHONE_PIN_VERIFICATION",
+       "AD_MANAGER_ACCOUNT_SETUP"
+      ]
+     }
+    },
+    "readinessStatus": {
+     "type": "string",
+     "enum": [
+      "MCM_READINESS_STATUS_UNSPECIFIED",
+      "INACTIVE",
+      "NOT_READY",
+      "READY"
+     ],
+     "readOnly": true
+    },
+    "sellerId": {
+     "type": "string"
+    }
+   }
+  },
   "GoogleAdsAdmanagerV1__ClickTag": {
    "type": "object",
    "properties": {
@@ -4381,6 +4541,59 @@
      "items": {
       "type": "string"
      }
+    }
+   }
+  },
+  "GoogleAdsAdmanagerV1__EarningsProductBreakdown": {
+   "type": "object",
+   "properties": {
+    "childPayment": {
+     "$ref": "GoogleType__Money"
+    },
+    "deductions": {
+     "$ref": "GoogleType__Money"
+    },
+    "parentPayment": {
+     "$ref": "GoogleType__Money"
+    },
+    "productType": {
+     "type": "string",
+     "enum": [
+      "MCM_EARNINGS_PRODUCT_TYPE_UNSPECIFIED",
+      "AD_EXCHANGE_CONTENT",
+      "AD_EXCHANGE_CONTENT_HOST",
+      "AD_EXCHANGE_GAMES",
+      "AD_EXCHANGE_GAMES_HOST",
+      "AD_EXCHANGE_MOBILE_CONTENT_APP",
+      "AD_EXCHANGE_MOBILE_CONTENT_APP_HOST",
+      "AD_EXCHANGE_VIDEO",
+      "AD_EXCHANGE_VIDEO_HOST",
+      "AD_EXCHANGE_RESERVATIONS",
+      "AD_EXCHANGE_PREFERRED_DEALS",
+      "OFFERWALL",
+      "BUYER_DIRECT"
+     ]
+    },
+    "totalEarnings": {
+     "$ref": "GoogleType__Money"
+    }
+   }
+  },
+  "GoogleAdsAdmanagerV1__FetchMcmEarningsResponse": {
+   "type": "object",
+   "properties": {
+    "mcmEarnings": {
+     "type": "array",
+     "items": {
+      "$ref": "GoogleAdsAdmanagerV1__McmEarnings"
+     }
+    },
+    "nextPageToken": {
+     "type": "string"
+    },
+    "totalSize": {
+     "type": "integer",
+     "format": "int32"
     }
    }
   },
@@ -5532,6 +5745,24 @@
     }
    }
   },
+  "GoogleAdsAdmanagerV1__ListChildPublishersResponse": {
+   "type": "object",
+   "properties": {
+    "childPublishers": {
+     "type": "array",
+     "items": {
+      "$ref": "GoogleAdsAdmanagerV1__ChildPublisher"
+     }
+    },
+    "nextPageToken": {
+     "type": "string"
+    },
+    "totalSize": {
+     "type": "integer",
+     "format": "int32"
+    }
+   }
+  },
   "GoogleAdsAdmanagerV1__ListCompaniesResponse": {
    "type": "object",
    "properties": {
@@ -5727,6 +5958,67 @@
      "items": {
       "$ref": "GoogleAdsAdmanagerV1__YieldGroup"
      }
+    }
+   }
+  },
+  "GoogleAdsAdmanagerV1__McmEarnings": {
+   "type": "object",
+   "properties": {
+    "child": {
+     "type": "string",
+     "readOnly": true
+    },
+    "childDisplayName": {
+     "type": "string",
+     "readOnly": true
+    },
+    "childPayment": {
+     "readOnly": true,
+     "$ref": "GoogleType__Money"
+    },
+    "childPublisher": {
+     "type": "string",
+     "readOnly": true
+    },
+    "deductions": {
+     "readOnly": true,
+     "$ref": "GoogleType__Money"
+    },
+    "delegationType": {
+     "type": "string",
+     "enum": [
+      "DELEGATION_TYPE_UNSPECIFIED",
+      "MANAGE_ACCOUNT",
+      "MANAGE_INVENTORY"
+     ],
+     "readOnly": true
+    },
+    "earningsProductBreakdown": {
+     "type": "array",
+     "readOnly": true,
+     "items": {
+      "$ref": "GoogleAdsAdmanagerV1__EarningsProductBreakdown"
+     }
+    },
+    "month": {
+     "readOnly": true,
+     "$ref": "GoogleType__Date"
+    },
+    "parent": {
+     "type": "string",
+     "readOnly": true
+    },
+    "parentDisplayName": {
+     "type": "string",
+     "readOnly": true
+    },
+    "parentPayment": {
+     "readOnly": true,
+     "$ref": "GoogleType__Money"
+    },
+    "totalEarnings": {
+     "readOnly": true,
+     "$ref": "GoogleType__Money"
     }
    }
   },
@@ -8783,8 +9075,8 @@
     "response": {
      "type": "object",
      "additionalProperties": {
-      "description": "Properties of the object. Contains field @type with type URL.",
-      "type": "any"
+      "type": "any",
+      "description": "Properties of the object. Contains field @type with type URL."
      }
     }
    }
@@ -8801,8 +9093,8 @@
      "items": {
       "type": "object",
       "additionalProperties": {
-       "type": "any",
-       "description": "Properties of the object. Contains field @type with type URL."
+       "description": "Properties of the object. Contains field @type with type URL.",
+       "type": "any"
       }
      }
     },

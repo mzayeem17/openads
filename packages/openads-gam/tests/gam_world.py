@@ -56,6 +56,12 @@ class Net:
         self.supply: list[dict[str, Any]] = []
         self.reports: list[dict[str, Any]] = []
         self.sent: list[tuple[str, dict[str, Any]]] = []
+        self.earnings: dict[str, list[dict[str, Any]]] = {}  # by YYYY-MM
+        self.sources: list[dict[str, Any]] = []
+        self.navigator: list[dict[str, Any]] = []
+        self.refuse: dict[
+            str, int
+        ] = {}  # mcm, children, sources, navigator or YYYY-MM -> HTTP status
         self.soap: dict[str, int] = {}
         self.soap_sent = ""
         self.root = self._add("adUnits", {"displayName": "Network root", "hasChildren": True})
@@ -194,6 +200,52 @@ class Net:
                 "AD_UNIT_NAME": name, "SITE": name.split("/")[0], "COUNTRY_CODE": country,
                 "DEVICE_CATEGORY_NAME": device, "HOUR": "12", "RENDERED_CREATIVE_SIZE": "300 x 250"}  # fmt: skip
 
+    # ------------------------------------------------------------------ invalid traffic
+    def earned(self, month: str, name: str, total: float, cut: float | None = 0.0, currency: str = "",
+               kind: str = "MANAGE_INVENTORY") -> None:  # fmt: skip
+        """A child publisher's month in MCM; ``cut=None`` leaves the deduction out, as Google does before August 2020."""
+
+        def m(x: float) -> dict[str, Any]:
+            units, nanos = int(x), round((x - int(x)) * 1e9)
+            return {"currencyCode": currency or self.currency, "units": str(units)} | (
+                {"nanos": nanos} if nanos else {}
+            )
+
+        year, mon = map(int, month.split("-"))
+        self.earnings.setdefault(month, []).append({
+            "childDisplayName": name, "childPublisher": f"{N}/childPublishers/{sum(map(ord, name))}",
+            "month": {"year": year, "month": mon, "day": 1}, "delegationType": kind, "totalEarnings": m(total),
+            **({} if cut is None else {"deductions": m(cut)})})  # fmt: skip
+
+    def child(self, name: str, status: str = "APPROVED") -> None:
+        self.items["childPublishers"].append({"name": f"{N}/childPublishers/{sum(map(ord, name))}",
+                                              "displayName": name, "approvalStatus": status})  # fmt: skip
+
+    def source(
+        self, site: str, label: str, imps: float, adx: float, on: date = date(2026, 10, 15)
+    ) -> None:
+        self.sources.append({"day": on, "SITE": site, "TRAFFIC_SOURCE_NAME": label, "IMPRESSIONS": imps,
+                             "AD_EXCHANGE_IMPRESSIONS": imps / 2, "AD_EXCHANGE_REVENUE": adx})  # fmt: skip
+
+    def requests(self, unit: str, total: float, bad: float, hbt: float = 0, med: float = 0,
+                 on: date = date(2026, 10, 15)) -> None:  # fmt: skip
+        self.navigator.append({"day": on, "AD_UNIT_NAME": unit, "ATN_TOTAL_AD_REQUESTS": total, "ATN_INVALID_AD_REQUESTS": bad,
+                               "ATN_HBT_INVALID_AD_REQUESTS": hbt, "ATN_MEDIATION_INVALID_AD_REQUESTS": med})  # fmt: skip
+
+    def flat(self, facts: list[dict[str, Any]], q: dict[str, Any]) -> list[dict[str, Any]]:
+        lo, hi = (date(**q["dateRange"]["fixed"][k]) for k in ("startDate", "endDate"))
+        sums: dict[tuple[str, ...], list[float]] = {}
+        for f in facts:
+            if lo <= f["day"] <= hi:
+                row = sums.setdefault(
+                    tuple(f[d] for d in q["dimensions"]), [0.0] * len(q["metrics"])
+                )
+                for i, m in enumerate(q["metrics"]):
+                    row[i] += f[m]
+        return [{"dimensionValues": [{"stringValue": k} for k in key], "metricValueGroups": [{"primaryValues": [
+            {"doubleValue": v} if "REVENUE" in m else {"intValue": str(round(v))}
+            for m, v in zip(q["metrics"], vals, strict=True)]}]} for key, vals in sums.items()]  # fmt: skip
+
     # ------------------------------------------------------------------ the server
     def handler(self, request: httpx.Request) -> httpx.Response:
         if request.url.host == "ads.google.com":
@@ -217,7 +269,30 @@ class Net:
                     "currencyCode": self.currency,
                 }
             )
+        if rest == "mcmEarnings:fetch":
+            month = f"{int(request.url.params['month.year']):04d}-{int(request.url.params['month.month']):02d}"
+            if code := self.refuse.get("mcm") or self.refuse.get(month):
+                return no(code)
+            return ok({"mcmEarnings": self.earnings[month]} if month in self.earnings else {})
+        if rest == "childPublishers":
+            if code := self.refuse.get("children"):
+                return no(code)
+            return ok(
+                {"childPublishers": self.items["childPublishers"]}
+                if self.items["childPublishers"]
+                else {}
+            )
         if rest == "reports":
+            q = body["reportDefinition"]
+            what = (
+                "navigator"
+                if q["reportType"] == "ADS_TRAFFIC_NAVIGATOR"
+                else "sources"
+                if "TRAFFIC_SOURCE_NAME" in q["dimensions"]
+                else ""
+            )
+            if code := self.refuse.get(what):
+                return no(code)
             self.reports.append(body["reportDefinition"])
             return ok({"name": f"{N}/reports/{len(self.reports)}"})
         if m := re.fullmatch(r"reports/(\d+):run", rest):
@@ -239,6 +314,10 @@ class Net:
         return ok(hit[0]) if hit else httpx.Response(404, json={"error": {"status": "NOT_FOUND"}})
 
     def rows(self, q: dict[str, Any]) -> list[dict[str, Any]]:
+        if q["reportType"] == "ADS_TRAFFIC_NAVIGATOR":
+            return self.flat(self.navigator, q)
+        if "TRAFFIC_SOURCE_NAME" in q["dimensions"]:
+            return self.flat(self.sources, q)
         dims, metrics = q["dimensions"], q["metrics"]
         lo, hi = (date(**q["dateRange"]["fixed"][k]) for k in ("startDate", "endDate"))
         flt = {}
@@ -294,3 +373,9 @@ def last(name: str) -> str:
 
 def ok(body: dict[str, Any]) -> httpx.Response:
     return httpx.Response(200, json=body)
+
+
+def no(status: int) -> httpx.Response:
+    return httpx.Response(
+        status, json={"error": {"status": "INVALID_ARGUMENT", "message": "An error occurred."}}
+    )
