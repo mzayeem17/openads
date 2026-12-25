@@ -44,6 +44,7 @@ TOOLS: list[dict] = [
         "notes": [
             "Demo mode needs no credentials: a synthetic publisher with planted problems to find.",
             "Read-only by default. Creating orders and line items, bulk updates and pausing are guarded writes: off until you enable them, shown as a preview first, and applied only with a confirm token.",
+            "Google has its own MCP server for Ad Manager. Use Google's to create, edit or approve things. Use OpenAds to find out why, to check the work, and to close the month. Changes made through Google's server skip OpenAds' preview, confirm token and audit log.",
             "On a live network, new orders and line items are created as drafts. Nothing starts delivering until you approve it in GAM.",
         ],
         "pypi": True,
