@@ -3114,7 +3114,7 @@ def q_write_same_name_twice_is_refused() -> Pair:
 
 NEEDS = {"action": "pause", "entity_id": "li-3002", "line_item": "li-3002", "line_item_id": "li-3002", "query": "Contoso",
          "current_ecpm": 2.0, "new_ecpm": 2.5, "new_floor": 1.0, "name": "Contoso Autumn", "advertiser": "Contoso",
-         "order": "Contoso Spring", "pricing_rule": "Top floors", "prices": {"everything": 1.5}, "ad_units": ["au-1001"], "sizes": ["300x250"], "report": "Date,Line item,Impressions,Revenue\n2026-11-18,Contoso – Spring – Display,9000,90\n",
+         "order": "Contoso Spring", "pricing_rule": "Top floors", "sheet": "Creative name,Size,Click URL\nSpring,300x250,https://contoso.example/\n", "prices": {"everything": 1.5}, "ad_units": ["au-1001"], "sizes": ["300x250"], "report": "Date,Line item,Impressions,Revenue\n2026-11-18,Contoso – Spring – Display,9000,90\n",
          "io": io({"Line name": "Contoso – Autumn – Display", "Start date": "2026-12-01", "End date": "2026-12-20"})}  # fmt: skip
 EXTRA = {"gam_forecast": {"ad_units": "au-1001", "start_date": "2026-12-01", "end_date": "2026-12-20"},
          "gam_bulk_update_line_items": {"line_items": ["li-3002"], "cpm": 12}, "gam_create_line_items": {"io": NEEDS["io"], "ad_units": ["au-1001"]},

@@ -661,8 +661,9 @@ class GamLiveConnector(Connector):
     # ------------------------------------------------------------------ reports
     def _filter(self, gam_dim: str, values: list[str]) -> dict[str, Any]:
         stripped = [v.split("-", 1)[1] if re.fullmatch(r"[a-z]+-\d+", v) else v for v in values]
-        if gam_dim in ID_TWIN and stripped and all(v.isdigit() for v in stripped):
-            field, vals = ID_TWIN[gam_dim], [{"intValue": v} for v in stripped]
+        by_id = gam_dim if gam_dim.endswith("_ID") else ID_TWIN.get(gam_dim)
+        if by_id and stripped and all(v.isdigit() for v in stripped):
+            field, vals = by_id, [{"intValue": v} for v in stripped]
         else:
             field, vals = gam_dim, [{"stringValue": v} for v in values]
         return {"fieldFilter": {"field": {"dimension": field}, "operation": "IN", "values": vals}}
