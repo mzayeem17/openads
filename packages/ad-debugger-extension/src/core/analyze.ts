@@ -186,7 +186,8 @@ function unitRow(s: Snapshot, a: Auction, u: AuctionUnit): UnitRow {
   const slot = slotForUnit(s, u.code);
   const sent = Object.keys(u.targeting).some((k) => k.startsWith("hb_"));
   const onSlot = slot ? Object.keys(slot.targeting).some((k) => k.startsWith("hb_")) : sent;
-  if (slot?.response && slot.response.isEmpty === false) {
+  const setAtAll = onSlot || Object.keys(u.targeting).length > 0;
+  if (setAtAll && slot?.response && slot.response.isEmpty === false) {
     const li = slot.response.sourceAgnosticLineItemId ?? slot.response.lineItemId;
     const what = slot.response.isBackfill
       ? "backfill (AdX / Open Bidding)"
@@ -218,8 +219,14 @@ function unitRow(s: Snapshot, a: Auction, u: AuctionUnit): UnitRow {
   };
 }
 
+/** GPT gives up on a failed request by reporting an empty slot, but no response was ever received. */
+function requestFailed(slot: GptSlot): boolean {
+  const t = slot.timing;
+  return slot.response?.isEmpty === true && t.requested !== undefined && t.responseReceived === undefined;
+}
+
 function slotRow(slot: GptSlot, units: UnitRow[]): SlotRow {
-  const r = slot.response;
+  const r = requestFailed(slot) ? null : slot.response;
   const t = slot.timing;
   const status: SlotRow["status"] =
     r === null
@@ -299,6 +306,17 @@ function checkGpt(s: Snapshot, rows: SlotRow[], add: Add): void {
         slot: id,
         message: `Slot ${id} is defined but no ad was requested for it. googletag.display() or refresh() never ran for it.`,
         fix: "Call googletag.display(id), or refresh the slot if initial load is disabled.",
+      });
+    }
+    const waited = slot.timing.requested === undefined ? 0 : s.at - slot.timing.requested;
+    if (row.status === "unknown" && (requestFailed(slot) || waited > LIMITS.slowRenderMs)) {
+      add({
+        severity: "error",
+        area: "gpt",
+        code: "slot-no-response",
+        slot: id,
+        message: `Slot ${id} (${slot.adUnitPath}) was requested but no answer came back from the ad server.`,
+        fix: "Look for blocked or failed gampad/ads requests in the network tab: an ad blocker, a content security policy or the network.",
       });
     }
     if (row.status === "empty") {
@@ -559,7 +577,7 @@ function checkConsent(s: Snapshot, add: Add): Report["summary"]["demand"] {
       message: `${api} exists but did not answer. Ad tags that wait for it will stall or run without consent.`,
     });
   }
-  if (!tcf && !gpp) {
+  if (!tcf && !gpp && !s.consent.timedOut.length) {
     const needs = reqs.some((r) => r.gdpr === "1");
     add({
       severity: needs ? "error" : "info",
@@ -674,6 +692,17 @@ function checkConsent(s: Snapshot, add: Add): Report["summary"]["demand"] {
     } else if (demand === "unknown" && gpp.hasGppString) {
       demand = "personalised";
     }
+  }
+
+  // "1YYN": version, notice given, opted out of sale, LSPA.
+  if (/^1.Y/i.test(s.consent.usPrivacy ?? "")) {
+    if (demand !== "limited") demand = "non-personalised";
+    add({
+      severity: "warning",
+      area: "consent",
+      code: "us-privacy-opt-out",
+      message: `The visitor opted out of the sale of their data (US Privacy ${s.consent.usPrivacy}). Personalised demand does not bid.`,
+    });
   }
 
   for (const p of s.prebid) {

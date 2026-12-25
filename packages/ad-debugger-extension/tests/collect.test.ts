@@ -416,7 +416,7 @@ describe("collector on other pages", () => {
         gppString: "DBABL~x",
         parsedSections: {
           usnat: [{ SaleOptOut: 1, SharingOptOut: 2, Version: 1 }],
-          usca: { SaleOptOut: 2 },
+          usca: [{ SaleOptOut: 2 }, { SubsectionType: 1, Gpc: true }],
           junk: [null],
         },
       });
@@ -432,7 +432,7 @@ describe("collector on other pages", () => {
       signalStatus: "ready",
       applicableSections: [7],
       hasGppString: true,
-      optOuts: { usnat: { SaleOptOut: 1, SharingOptOut: 2 }, usca: { SaleOptOut: 2 } },
+      optOuts: { usnat: { SaleOptOut: 1, SharingOptOut: 2 }, usca: { SaleOptOut: 2, Gpc: 1 } },
     });
     expect(c.usPrivacy).toBe("1YNN");
   });
@@ -513,6 +513,13 @@ describe("page impact", () => {
         hadRecentInput: false,
         sources: [{ node: document.body, previousRect: rect(0, 20), currentRect: rect(40, 20) }],
       },
+      {
+        // Something above the ad pushed it down: the ad only moved.
+        startTime: 5250,
+        value: 0.02,
+        hadRecentInput: false,
+        sources: [{ node: topDiv, previousRect: rect(0, 90), currentRect: rect(300, 90) }],
+      },
       { startTime: 5300, value: 0.5, hadRecentInput: true, sources: [] },
       { startTime: 5400, value: 0.01, hadRecentInput: false },
     ]);
@@ -544,6 +551,7 @@ describe("page impact", () => {
       { time: 1160, value: 0.2, slot: "div-top", slotResized: true },
       { time: 1200, value: 0.05, slot: "div-top", slotResized: true },
       { time: 5200, value: 0.03, slot: null, slotResized: false },
+      { time: 5250, value: 0.02, slot: null, slotResized: false },
       { time: 5400, value: 0.01, slot: null, slotResized: false },
     ]);
     expect(s.page.cls).toBeCloseTo(0.25);

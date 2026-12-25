@@ -22,11 +22,15 @@
     "coverage": "vitest run --coverage",
     "e2e": "npm run build && node scripts/e2e.mjs",
     "e2e:toolbar": "npm run build && node scripts/toolbar-e2e.mjs",
+    "e2e:real": "npm run build && node scripts/real-cases.mjs",
     "demo": "node scripts/serve-demo.mjs",
     "package": "npm run build && node scripts/package.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@iabgpp/cmpapi": "3.2.0",
+    "@iabtcf/cmpapi": "1.5.6",
+    "@iabtcf/core": "1.5.6",
     "@types/chrome": "0.3.10",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",

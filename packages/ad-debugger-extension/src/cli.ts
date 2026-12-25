@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { analyze } from "./core/analyze.js";
 import { demoSnapshot, SCENARIOS } from "./core/demo.js";
 import { redactSnapshot, toJson, toMarkdown } from "./core/format.js";
-import { SCHEMA, TOOL, VERSION, type Snapshot } from "./core/types.js";
+import { SCHEMA, TOOL, VERSION, type Report, type Snapshot } from "./core/types.js";
 
 export interface Io {
   out(text: string): void;
@@ -86,8 +86,16 @@ export function run(argv: string[], io: Io): number {
     io.err(`Unknown command "${command}".\n\n${USAGE}`);
     return 2;
   }
-  const report = analyze(snapshot);
-  io.out(flags.has("--json") ? toJson(report, snapshot) : toMarkdown(report, snapshot));
+  let report: Report;
+  let text: string;
+  try {
+    report = analyze(snapshot);
+    text = flags.has("--json") ? toJson(report, snapshot) : toMarkdown(report, snapshot);
+  } catch {
+    io.err("The snapshot is damaged: a part of it is missing or has the wrong type. Copy it again.");
+    return 2;
+  }
+  io.out(text);
   return report.ok ? 0 : 1;
 }
 
