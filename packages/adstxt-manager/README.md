@@ -1,17 +1,17 @@
 # adstxt-manager
 
 [![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mzayeem17/openads/blob/main/packages/adstxt-manager/LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
 
 **Check, monitor, clean up and build ads.txt and app-ads.txt files, with every line verified against the exchange's sellers.json. An open-source ads.txt validator for the command line, Python and Claude (MCP).**
 
-![adstxt-manager on the acme-news demo](docs/demo.svg)
+![adstxt-manager on the acme-news demo](https://raw.githubusercontent.com/mzayeem17/openads/main/packages/adstxt-manager/docs/demo.svg)
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.3 · Demo mode needs no credentials and no network
+> v0.1.4 · Demo mode needs no credentials and no network
 
 ## Why this exists
 
@@ -132,7 +132,7 @@ Then ask: *"Check demo:acme-news.example and tell me which lines to fix first"* 
 
 ## Configuration
 
-No credentials are needed. To configure the optional settings, set them in your shell, or put them in a `.env` file (template: [`.env.example`](.env.example)) and run `uvx --env-file .env adstxt-manager ...`:
+No credentials are needed. To configure the optional settings, set them in your shell, or put them in a `.env` file (template: [`.env.example`](https://github.com/mzayeem17/openads/blob/main/packages/adstxt-manager/.env.example)) and run `uvx --env-file .env adstxt-manager ...`:
 
 - `ADSTXT_WEBHOOK_URL`: where `monitor` posts alerts.
 - `ADSTXT_CACHE_DIR`: the sellers.json cache folder. Defaults to `~/.cache/adstxt-manager`.

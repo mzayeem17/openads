@@ -1,17 +1,17 @@
 # OpenAds SpringServe
 
 [![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mzayeem17/openads/blob/main/packages/openads-springserve/LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
 
 **Ask Claude which demand partners are hurting fill, how your CTV pods are filling, or why VAST errors are up. An open-source MCP server and CLI for SpringServe ad ops across web video and connected TV.**
 
-![OpenAds SpringServe](docs/social-preview.png)
+![OpenAds SpringServe](https://raw.githubusercontent.com/mzayeem17/openads/main/packages/openads-springserve/docs/social-preview.png)
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.2 · Demo mode needs no credentials · Live connector in beta: read-only, and stays inside SpringServe's API limits
+> v0.1.3 · Demo mode needs no credentials · Live connector in beta: read-only, and stays inside SpringServe's API limits
 
 ## Why this exists
 
@@ -111,7 +111,7 @@ Profiles: `all` (default), `adops`, `yield`, `troubleshoot`, for example `uvx op
 
 ## Live SpringServe account
 
-Create a `.env` file in the folder you run the command from (template: [`.env.example`](.env.example)). Create a **read-only** API user in SpringServe, then fill in:
+Create a `.env` file in the folder you run the command from (template: [`.env.example`](https://github.com/mzayeem17/openads/blob/main/packages/openads-springserve/.env.example)). Create a **read-only** API user in SpringServe, then fill in:
 
 ```bash
 OPENADS_SPRINGSERVE_MODE=live
@@ -187,4 +187,4 @@ If a report looks wrong or a question you ask every day is missing, please [open
 
 ## License
 
-MIT — see [LICENSE](LICENSE). OpenAds by Zayeem.
+MIT — see [LICENSE](https://github.com/mzayeem17/openads/blob/main/packages/openads-springserve/LICENSE). OpenAds by Zayeem.

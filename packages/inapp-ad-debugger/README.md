@@ -1,17 +1,17 @@
 # inapp-ad-debugger
 
 [![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mzayeem17/openads/blob/main/packages/inapp-ad-debugger/LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
 
 **Read a proxy capture of a mobile app and find out why its ads are not earning: which SDKs were called, how the mediation waterfall ran, what was bid, and which requests went out with a missing ID, no consent string or the wrong bundle. An open-source in-app ad debugger for the command line, Python and Claude (MCP).**
 
-![Report for the "broken" demo capture](docs/demo.svg)
+![Report for the "broken" demo capture](https://raw.githubusercontent.com/mzayeem17/openads/main/packages/inapp-ad-debugger/docs/demo.svg)
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.2 · Demo mode needs no credentials, no network and no device
+> v0.1.3 · Demo mode needs no credentials, no network and no device
 
 ## Why this exists
 
@@ -88,7 +88,7 @@ The exit code is 0 when there are no errors, 1 when there are, and 2 for a bad a
    - **mitmproxy:** `mitmdump -nr flows.mitm --set hardump=capture.har`, or start with `--set hardump=capture.har`.
    - **Proxyman:** File > Export > HAR.
 
-Only capture a device you own or have permission to test. A capture holds the device's advertising ID, consent strings and often login tokens: keep it off chat, tickets and git. See [SECURITY.md](SECURITY.md).
+Only capture a device you own or have permission to test. A capture holds the device's advertising ID, consent strings and often login tokens: keep it off chat, tickets and git. See [SECURITY.md](https://github.com/mzayeem17/openads/blob/main/packages/inapp-ad-debugger/SECURITY.md).
 
 ## Features
 

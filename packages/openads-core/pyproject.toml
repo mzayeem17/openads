@@ -1,6 +1,6 @@
 [project]
 name = "openads-core"
-version = "0.1.2"
+version = "0.1.3"
 description = "OpenAds core: the shared library behind OpenAds GAM and OpenAds SpringServe (data model, write guard, demo engine, revenue analysis, MCP server kit)."
 readme = "README.md"
 license = "MIT"
@@ -17,6 +17,11 @@ dependencies = [
     "pydantic==2.14.4",
     "typer==0.29.3",
 ]
+
+[project.urls]
+Homepage = "https://mzayeem17.github.io/openads/tools/openads-core.html"
+Repository = "https://github.com/mzayeem17/openads/tree/main/packages/openads-core"
+Issues = "https://github.com/mzayeem17/openads/issues"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

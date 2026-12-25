@@ -1,17 +1,17 @@
 # creative-safety-scanner
 
 [![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mzayeem17/openads/blob/main/packages/creative-safety-scanner/LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
 
 **Run an ad creative or tag in a sandboxed browser, see everything it does, and get a block list you can paste into Google Ad Manager or SpringServe. An open-source malvertising and ad quality scanner for the command line, Python and Claude (MCP).**
 
-![Report for the "malicious" demo creative](docs/demo.svg)
+![Report for the "malicious" demo creative](https://raw.githubusercontent.com/mzayeem17/openads/main/packages/creative-safety-scanner/docs/demo.svg)
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.3 · Demo mode needs no credentials, no network and no browser
+> v0.1.4 · Demo mode needs no credentials, no network and no browser
 
 ## Why this exists
 
@@ -99,7 +99,7 @@ The exit code is 0 when every creative is safe or only needs a review, 1 when on
 
 To see a demo creative run in the real sandbox instead of its recording: `creative-safety-scanner scan demo:malicious --live`.
 
-**Scanning a live tag counts.** The creative's requests go out from your IP address, so the ad server records an impression, and following the click can record a click. Use `--offline` to let nothing out, `--no-follow` to leave the click URL alone, or `--static` to run nothing. For a sample you already believe is malicious, read [SECURITY.md](SECURITY.md) first.
+**Scanning a live tag counts.** The creative's requests go out from your IP address, so the ad server records an impression, and following the click can record a click. Use `--offline` to let nothing out, `--no-follow` to leave the click URL alone, or `--static` to run nothing. For a sample you already believe is malicious, read [SECURITY.md](https://github.com/mzayeem17/openads/blob/main/packages/creative-safety-scanner/SECURITY.md) first.
 
 ## Features
 
@@ -216,7 +216,7 @@ Then ask: *"Scan demo:malicious and tell me what to block"* or *"Scan the tags i
 | `URLHAUS_AUTH_KEY` | Also ask [URLhaus](https://urlhaus-api.abuse.ch/) (abuse.ch) about each host. |
 | `CSS_CACHE_DIR` | Where feeds are cached. |
 
-Set them in your shell, or put them in a `.env` file (template: [`.env.example`](.env.example)) and run `uvx --env-file .env creative-safety-scanner ...`. With no list and no key, the scan still runs and says that domains were not checked. Keys are sent in headers and never appear in output.
+Set them in your shell, or put them in a `.env` file (template: [`.env.example`](https://github.com/mzayeem17/openads/blob/main/packages/creative-safety-scanner/.env.example)) and run `uvx --env-file .env creative-safety-scanner ...`. With no list and no key, the scan still runs and says that domains were not checked. Keys are sent in headers and never appear in output.
 
 ## Development
 
@@ -231,7 +231,7 @@ uv run pytest -m live            # opt-in: renders a public page, asks the list 
 uv run ruff check . && uv run mypy src
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/mzayeem17/openads/blob/main/packages/creative-safety-scanner/CONTRIBUTING.md).
 
 ## Limitations
 

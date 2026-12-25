@@ -1,6 +1,6 @@
 [project]
 name = "inapp-ad-debugger"
-version = "0.1.2"
+version = "0.1.3"
 description = "In-app ad debugger: reads a proxy capture (HAR from Charles or mitmproxy) of a mobile app, lists the ad SDKs, the mediation waterfall and the bids, flags missing IDFA/GAID, consent strings and bundle mismatches, and checks app-ads.txt. CLI, Python API and MCP server."
 readme = "README.md"
 license = "MIT"
@@ -22,6 +22,11 @@ dependencies = [
 
 [project.scripts]
 inapp-ad-debugger = "inapp_ad_debugger.cli:app"
+
+[project.urls]
+Homepage = "https://mzayeem17.github.io/openads/tools/inapp-ad-debugger.html"
+Repository = "https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger"
+Issues = "https://github.com/mzayeem17/openads/issues"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

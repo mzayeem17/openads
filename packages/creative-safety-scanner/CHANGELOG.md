@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.4 (2026-12-25)
+
+- The project now lives in one repo, github.com/mzayeem17/openads. README links and images work on PyPI. No change to scans.
+
 ## v0.1.3 (2026-12-09)
 
 - When the browser driver or Chromium is missing, the message now says how to install it from PyPI (`pip install 'creative-safety-scanner[render]'`, then `playwright install chromium`), as well as from a clone.

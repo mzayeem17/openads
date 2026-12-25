@@ -1,16 +1,16 @@
 # OpenAds core
 
 [![CI](https://github.com/mzayeem17/openads/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/mzayeem17/openads/blob/main/packages/openads-core/LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 
 **The engine behind the OpenAds ad ops tools: one data model, a guard that keeps writes safe, a synthetic demo publisher, and the revenue, discrepancy, floor and reporting analysis the products share.**
 
-![OpenAds core](docs/social-preview.png)
+![OpenAds core](https://raw.githubusercontent.com/mzayeem17/openads/main/packages/openads-core/docs/social-preview.png)
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.2 · A library with no server of its own. To use OpenAds from Claude, install [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) or [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside).
+> v0.1.3 · A library with no server of its own. To use OpenAds from Claude, install [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) or [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside).
 
 ## Why this exists
 
@@ -46,7 +46,7 @@ It is on [PyPI](https://pypi.org/project/openads-core/) and needs Python 3.11 or
 | --- | --- | --- |
 | Data model | `openads_core.model` | `Money {amount, currency}`, `MetricRow` (rates are fractions), `ReportQuery`, `Entity`, `ChangeEvent`, `WriteAction` |
 | Connector interface | `openads_core.connectors.base` | What a platform connector implements: `report`, `entities`, `changes`, `preview_write`, `apply_write` |
-| Demo world | `openads_core.connectors.demo` | 90 days of synthetic GAM and SpringServe data for a fictional publisher group, with planted problems ([docs/demo-dataset.md](docs/demo-dataset.md)) |
+| Demo world | `openads_core.connectors.demo` | 90 days of synthetic GAM and SpringServe data for a fictional publisher group, with planted problems ([docs/demo-dataset.md](https://github.com/mzayeem17/openads/blob/main/packages/openads-core/docs/demo-dataset.md)) |
 | Write guard | `openads_core.guard` | Writes off by default; dry-run diff; single-use confirm token tied to the exact change; audit log |
 | Cache + rate limits | `openads_core.cache` | SQLite report cache; sliding-window rate limiter |
 | Revenue analysis | `openads_core.analysis` | Weekday baseline and anomalies, revenue bridge (requests × fill × eCPM), drill-down to where and when a change started, change-history scoring, outside-cause checklist, VAST error codes |
@@ -98,7 +98,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy src
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Never commit real client data or credentials.
+See [CONTRIBUTING.md](https://github.com/mzayeem17/openads/blob/main/packages/openads-core/CONTRIBUTING.md). Never commit real client data or credentials.
 
 ## Feedback
 
@@ -106,7 +106,7 @@ If you are building on core and something is missing, please [open an issue](htt
 
 ## License
 
-MIT — see [LICENSE](LICENSE). OpenAds by Zayeem.
+MIT — see [LICENSE](https://github.com/mzayeem17/openads/blob/main/packages/openads-core/LICENSE). OpenAds by Zayeem.
 
 [OpenAds GAM]: https://github.com/mzayeem17/openads/tree/main/packages/openads-gam
 [OpenAds SpringServe]: https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve
