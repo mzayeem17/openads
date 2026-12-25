@@ -2,7 +2,7 @@
 
 export const SCHEMA = 1;
 export const TOOL = "ad-debugger-extension";
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 export type KeyValues = Record<string, string[]>;
 
