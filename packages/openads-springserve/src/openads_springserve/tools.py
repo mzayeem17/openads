@@ -144,7 +144,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
         waterfalls = []
         issues: list[str] = []
         for t in tags:
-            entries = []
+            entries: list[dict[str, Any]] = []
             for p in t.attributes.get("demand_tag_priorities", []):
                 dt = demand.get(p["demand_tag_id"])
                 used.add(p["demand_tag_id"])
@@ -177,6 +177,9 @@ def build(rt: Runtime) -> list[ToolSpec]:
                 elif t.status == "active" and (r is None or r.requests == 0):
                     issues.append(f"{t.name}: {name} got no requests in the last {days} days")
                 entries.append(entry)
+            entries.sort(key=lambda e: (e["tier"], e["priority"]))
+            if not entries and t.status == "active":
+                issues.append(f"{t.name}: no demand tag in its waterfall")
             waterfalls.append(
                 {"supply_tag_id": t.id, "supply_tag": t.name, "status": t.status, "demand": entries}
             )

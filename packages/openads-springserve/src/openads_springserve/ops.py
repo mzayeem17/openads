@@ -769,6 +769,15 @@ def check_tag(acc: Account, dt: Entity, today: date, pattern: str | None) -> lis
                 "Set the partner's VAST endpoint URL.",
             )
         )
+    elif a.get("kind") is None:  # live tags do not say whether SpringServe hosts the creative
+        issues.append(
+            _issue(
+                "vast_endpoint_url",
+                "medium",
+                "The tag has no VAST endpoint, which is right only if SpringServe hosts its creative.",
+                "Set the partner's VAST endpoint URL, or check that a creative is attached.",
+            )
+        )
     rate = _amount(a.get("rate"))
     if a.get("kind") != "house":
         if not rate:

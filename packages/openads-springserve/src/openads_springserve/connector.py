@@ -150,6 +150,13 @@ def _changed_field(kind: str, text: str) -> str | None:
     return "cost rate" if kind == "SupplyTag" and what == "rate" else what
 
 
+def _rows_of(got: Any, what: str) -> list[dict[str, Any]]:
+    """An answer of another shape is an error, not an empty account."""
+    if not isinstance(got, list) or not all(isinstance(r, dict) for r in got):
+        raise ConnectorError(f"SpringServe {what} came back in a form this tool does not know")
+    return got
+
+
 def _cut_off(rows: list[dict[str, Any]]) -> list[str]:
     if len(rows) < MAX_ROWS:
         return []
@@ -268,7 +275,7 @@ class SpringServeConnector(Connector):
         page, per = 1, 100
         while True:
             body = self._request("GET", path, params={**(params or {}), "per": per, "page": page})
-            items = body.get("results", []) if isinstance(body, dict) else body
+            items = _rows_of(body.get("results") if isinstance(body, dict) else body, path)
             out.extend(items)
             if isinstance(body, dict) and "total_pages" in body:
                 if page >= int(body["total_pages"] or 1):
@@ -319,7 +326,7 @@ class SpringServeConnector(Connector):
             goal = next(
                 (
                     b
-                    for b in raw.get("budgets") or []
+                    for b in raw.get("budgets") or [raw]  # older replies put it on the tag itself
                     if b.get("budget_metric") == "impressions"
                     and b.get("budget_period") == "lifetime"
                 ),
@@ -468,13 +475,15 @@ class SpringServeConnector(Connector):
             while isinstance(resp, dict) and resp.get("status") not in (None, "COMPLETE"):
                 if resp.get("status") in ("FAILED", "ERROR"):
                     raise ConnectorError(f"SpringServe report failed: {resp}")
+                if not resp.get("report_id"):
+                    raise ConnectorError("SpringServe did not say which report to wait for")
                 polls += 1
                 if polls > MAX_POLLS:
                     raise ConnectorError("SpringServe report did not finish in 10 minutes")
                 self._sleep(POLL_SECONDS)
                 req["report_id"] = resp["report_id"]
                 resp = self._request("POST", "/api/v0/report", buckets=buckets, json=req)
-            data = resp.get("data", []) if isinstance(resp, dict) else resp
+            data = _rows_of(resp.get("data") if isinstance(resp, dict) else resp, "report")
             rows.extend(data)
             if len(data) < PAGE_ROWS:
                 break

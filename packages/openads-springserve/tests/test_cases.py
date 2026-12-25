@@ -10,8 +10,11 @@ import inspect
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 import pytest
+from openads_core.cache import ReportCache
 from openads_core.connectors.base import ConnectorError
+from openads_core.model import ReportQuery
 from openads_core.tools import all_tools
 from ss_world import SS, URL
 
@@ -812,6 +815,1208 @@ def summary_on_live() -> Pair:
     r = Shop().serve(ecpm=10, fill=0.5).w.call("revenue_summary")
     text = r["verdict"]
     return ("976.00 USD" in text, "Fill 88.0%" in text), (True, True)
+
+
+# =============================================================================== held back: written after the fixes
+
+
+def refused(fn: Callable[[], Any], *words: str) -> Pair:
+    try:
+        fn()
+    except (ConnectorError, ValueError) as e:
+        return [w for w in words if w.lower() not in str(e).lower()], []
+    return "answered", []
+
+
+@held
+def h_healthy_tag_in_tier_two() -> Pair:
+    """Most requests pass tier 1 unsold, so a tier-2 tag that sees nearly all of them is fine."""
+    return Shop(tier=2, reach=75_000).serve().causes(), []
+
+
+@held
+def h_healthy_direct_tag() -> Pair:
+    s = Shop(goal=2_000_000, start=-19, end=20, rate=14.0).serve(
+        100_000, fill=0.52, ecpm=14.0, span=(-19, 0)
+    )
+    p = s.doctor()["pacing"]
+    return (s.causes(), p["will_finish"], p["flight"]["days_left"]), ([], True, 20)
+
+
+@held
+def h_needed_per_day() -> Pair:
+    s = Shop(goal=900_000, start=-9, end=9).serve(50_000, fill=0.6, span=(-9, 0))
+    p = s.doctor()["pacing"]
+    return (
+        p["delivered_impressions"],
+        p["needed_daily_impressions"],
+        p["projected_impressions"],
+    ), (300_000, near(66_667, 1), 570_000)
+
+
+@held
+def h_goal_already_reached() -> Pair:
+    s = Shop(goal=300_000, start=-9, end=9).serve(100_000, fill=0.4, span=(-9, 0))
+    return s.doctor()["pacing"]["will_finish"], True
+
+
+@held
+def h_daily_budget_is_not_a_goal() -> Pair:
+    s = Shop(start=-9, end=10)
+    s.w.raw("demand_tags", s.dt)["budgets"] = [s.w.budget(5_000, period="day")]
+    return s.serve(span=(-9, 0)).doctor()["pacing"], None
+
+
+@held
+def h_revenue_budget_is_not_an_impression_goal() -> Pair:
+    s = Shop(start=-9, end=10)
+    s.w.raw("demand_tags", s.dt)["budgets"] = [s.w.budget(5_000, metric="revenue")]
+    return s.serve(span=(-9, 0)).doctor()["pacing"], None
+
+
+@held
+def h_all_supply_paused() -> Pair:
+    s = Shop()
+    s.w.raw("supply_tags", s.st)["active"] = False
+    return s.causes()[0], "supply_not_active"
+
+
+@held
+def h_one_of_two_supply_tags_paused() -> Pair:
+    s = Shop()
+    off = s.w.supply(
+        "Contoso Old",
+        s.pub,
+        5.0,
+        active=False,
+        demand_tag_priorities=[{"demand_tag_id": s.dt, "tier": 1, "priority": 1}],
+    )
+    assert off
+    return s.serve().causes(), []
+
+
+@held
+def h_campaign_starts_later() -> Pair:
+    s = Shop(start=-5, end=30)
+    s.w.raw("demand_tags", s.dt)["campaign_id"] = s.w.campaign("Adatum Holiday", start=4, end=40)
+    return s.causes()[0], "not_started"
+
+
+@held
+def h_campaign_without_a_rate_keeps_the_tag_rate() -> Pair:
+    s = Shop(rate=20.0, floor=15.0).serve()
+    s.w.raw("demand_tags", s.dt)["campaign_id"] = s.w.campaign("Adatum Holiday")
+    return s.causes(), []
+
+
+@held
+def h_flight_ends_today() -> Pair:
+    return "flight_over" in Shop(start=-20, end=1).serve(span=(-20, 0)).causes(), False
+
+
+@held
+def h_flight_ended_in_another_time_zone() -> Pair:
+    """23:59 in Berlin is still the same day there, though UTC and New York differ."""
+    s = Shop(SS("Europe/Berlin"), start=-20, end=1).serve(span=(-20, 0))
+    return "flight_over" in s.causes(), False
+
+
+@held
+def h_priority_counts_on_a_vpaid_supply_tag() -> Pair:
+    s = Shop()
+    s.w.raw("supply_tags", s.st)["js_vpaid_enabled"] = True
+    return s.serve().doctor()["waterfall"][0]["tags_ahead"], 2
+
+
+@held
+def h_timeouts_below_the_line() -> Pair:
+    return Shop().serve(timeouts=0.04).causes(), []
+
+
+@held
+def h_two_problems_at_once() -> Pair:
+    return set(Shop(floor=13.0).serve(timeouts=0.25).causes()), {"timeouts", "rate_under_floor"}
+
+
+@held
+def h_paused_comes_before_timeouts() -> Pair:
+    return Shop(active=False).serve(timeouts=0.3).causes()[0], "not_active"
+
+
+@held
+def h_media_file_error_fix() -> Pair:
+    top = Shop().serve(errors={403: 0.3}).doctor()["causes"][0]
+    return (top["cause"], top["evidence"]["top_codes"][0]["code"]), ("vast_errors", "403")
+
+
+@held
+def h_floor_in_another_currency_is_not_compared() -> Pair:
+    s = Shop(floor=13.0)
+    s.w.raw("supply_tags", s.st)["rate_currency"] = "GBP"
+    s.w.raw("demand_tags", s.dt)["rate_currency"] = "USD"
+    return s.serve().causes(), []
+
+
+@held
+def h_find_by_part_of_a_name() -> Pair:
+    return Shop().serve().doctor(tag="adatum")["demand_tag"], "Adatum CTV"
+
+
+@held
+def h_unknown_tag_is_refused() -> Pair:
+    return refused(lambda: Shop().doctor(tag="Litware"), "Litware")
+
+
+@held
+def h_other_countries_do_not_mix() -> Pair:
+    s = Shop()
+    s.serve(40_000, fill=0.5, country="US").serve(40_000, fill=0.1, country="GB")
+    r = s.w.call(
+        "run_report",
+        dimensions=["country"],
+        filters={"demand": ["Adatum CTV"]},
+        start_date="yesterday",
+    )
+    return {x["country"]: x["impressions"] for x in r["rows"]}, {"US": 20_000, "GB": 4_000}
+
+
+@held
+def h_supply_paused() -> Pair:
+    s = Shop().serve()
+    s.w.raw("supply_tags", s.st)["active"] = False
+    return s.doctor(tag=s.st)["causes"][0]["cause"], "not_active"
+
+
+@held
+def h_supply_blocked_calls_do_not_lower_fill() -> Pair:
+    s = Shop().serve()
+    s.w.supply_facts.clear()
+    s.w.traffic(s.st, 100_000, blocked=0.8)
+    return s.doctor(tag=s.st)["fill_rate"], near(0.8)
+
+
+@held
+def h_supply_without_pods_has_no_pod_fill() -> Pair:
+    s = Shop().serve()
+    return s.doctor(tag=s.st)["pod_slot_fill"], None
+
+
+# ------------------------------------------------------------------------------- launch QA
+
+
+@held
+def h_qa_three_clean_tags() -> Pair:
+    r = Shop().w.call("ss_qa_tags")
+    return (r["passed"], r["failed"]), (3, 0)
+
+
+@held
+def h_qa_timestamp_is_a_cachebuster() -> Pair:
+    return Shop(vast_endpoint_url=URL.replace("CACHEBUSTER", "TIMESTAMP")).issues(), set()
+
+
+@held
+def h_qa_no_url() -> Pair:
+    return "vast_endpoint_url" in Shop(vast_endpoint_url=None).issues(), True
+
+
+@held
+def h_qa_rate_equal_to_the_floor() -> Pair:
+    return Shop(rate=8.0).issues(), set()
+
+
+@held
+def h_qa_timeout_at_three_seconds_and_one() -> Pair:
+    return Shop(timeout=3_001).issues(), {"timeout_ms"}
+
+
+@held
+def h_qa_dates_the_wrong_way_round() -> Pair:
+    return "start_date" in Shop(start=9, end=4).issues(), True
+
+
+@held
+def h_qa_ends_today_is_fine() -> Pair:
+    return "end_date" in Shop(start=-3, end=1).issues(), False
+
+
+@held
+def h_qa_unknown_campaign() -> Pair:
+    return refused(lambda: Shop().w.call("ss_qa_tags", campaign="Litware Spring"), "Litware Spring")
+
+
+@held
+def h_qa_same_name_twice_uses_the_id() -> Pair:
+    s = Shop()
+    twin = s.w.demand("Adatum CTV", [(s.st, 1, 4)], rate=5.0)
+    return (s.issues(), {i["check"] for i in s.qa(twin)["issues"]}), (set(), {"rate"})
+
+
+@held
+def h_naming_ignores_the_added_id() -> Pair:
+    s = Shop()
+    s.w.demand("Adatum CTV", [(s.st, 1, 4)])
+    return s.issues(naming_pattern=r"^Adatum CTV$"), set()
+
+
+@held
+def h_io_semicolons() -> Pair:
+    s = booked()
+    text = order(Start=s.w.day(2), End=s.w.day(20)).replace("\t", ";")
+    r = s.w.call("ss_qa_tags", io=text)
+    return (r["not_trafficked"], [i for t in r["tags"] for i in t["issues"]]), ([], [])
+
+
+@held
+def h_io_by_tag_id() -> Pair:
+    s = booked()
+    r = s.w.call("ss_qa_tags", io=f"Tag ID,Impressions\n{s.dt},450000\n")
+    return [i["check"] for t in r["tags"] for i in t["issues"]], ["goal_impressions"]
+
+
+@held
+def h_io_goal_in_a_daily_budget() -> Pair:
+    """The order books 500,000 in total; the tag only has a daily cap, so the goal is missing."""
+    s = booked(goal=None)
+    s.w.raw("demand_tags", s.dt)["budgets"] = [s.w.budget(500_000, period="day")]
+    return "goal_impressions" in io_diffs(s), True
+
+
+@held
+def h_io_dates_from_the_campaign() -> Pair:
+    s = booked(start=None, end=None)
+    s.w.raw("demand_tags", s.dt)["campaign_id"] = s.w.campaign("Adatum Holiday", start=2, end=20)
+    return io_diffs(s), {}
+
+
+@held
+def h_io_countries_from_the_campaign() -> Pair:
+    s = booked(country_targeting="All", country_codes=[])
+    s.w.raw("demand_tags", s.dt)["campaign_id"] = s.w.campaign("Adatum Holiday", countries=["US"])
+    return io_diffs(s), {}
+
+
+@held
+def h_io_block_list() -> Pair:
+    """Blocking the US is the opposite of targeting it."""
+    return io_diffs(booked(country_targeting="Black List")), {"geo": "all except US"}
+
+
+@held
+def h_io_everywhere() -> Pair:
+    return io_diffs(booked(country_targeting="All", country_codes=[]), Geo="Worldwide"), {}
+
+
+@held
+def h_io_rate_with_a_currency_word() -> Pair:
+    return io_diffs(booked(), CPM="USD 12.00"), {}
+
+
+@held
+def h_io_two_tags_with_the_booked_name() -> Pair:
+    s = booked()
+    twin = s.w.demand("Adatum CTV", [(s.st, 1, 4)])
+    r = s.w.call("ss_qa_tags", io=order(Start=s.w.day(2), End=s.w.day(20)))
+    return [str(s.dt) in x and str(twin) in x for x in r["not_trafficked"]], [True]
+
+
+# ------------------------------------------------------------------------------- floors
+
+
+@held
+def h_audit_stopped_supply_is_left_out() -> Pair:
+    s = Shop(floor=None).serve()
+    s.w.raw("supply_tags", s.st)["active"] = False
+    return audit(s), set()
+
+
+@held
+def h_audit_stopped_demand_is_left_out() -> Pair:
+    return audit(Shop(rate=7.0, active=False)), set()
+
+
+@held
+def h_audit_counts_the_floors() -> Pair:
+    s = Shop().serve()
+    s.w.supply("Contoso Two", s.pub, None)
+    return s.w.call("ss_floor_audit")["verdict"].startswith("1 of 2"), True
+
+
+@held
+def h_rate_change_on_supply_is_not_a_floor_change() -> Pair:
+    """A supply tag's rate is what the publisher is paid."""
+    s = Shop().serve()
+    s.w.change("SupplyTag", s.st, "Changed Rate", n=-3)
+    return s.w.call("ss_floor_audit")["supply_tags"][0]["last_floor_change"], None
+
+
+@held
+def h_floor_test_from_the_change_log() -> Pair:
+    s = Shop()
+    s.serve(ecpm=12, span=(-30, -11)).serve(ecpm=14, span=(-10, 0))
+    s.w.change("SupplyTag", s.st, "Changed Rpm floor", n=-10, hour=0)
+    r = s.w.call("floor_test_review", ad_unit=str(s.st))
+    return r["changed_on"], s.w.day(-10).isoformat()
+
+
+@held
+def h_floor_landscape_current_floor() -> Pair:
+    s = Shop().serve()
+    return s.w.call("floor_landscape", ad_unit=str(s.st))["current_floor"]["amount"], 8.0
+
+
+# ------------------------------------------------------------------------------- scorecard, pods, errors, map
+
+
+@held
+def h_scorecard_by_tag() -> Pair:
+    r = (
+        Shop()
+        .serve(errors={402: 0.4})
+        .w.call("ss_demand_scorecard", level="demand_tag", start_date="last_7_days")
+    )
+    return [c["demand_tag"] for c in r["scorecard"] if c["flags"]], ["Adatum CTV"]
+
+
+@held
+def h_scorecard_fill_fell() -> Pair:
+    s = Shop().serve(fill=0.4, span=(-30, -7)).serve(fill=0.2, span=(-6, 0))
+    r = s.w.call("ss_demand_scorecard", start_date="last_7_days")
+    return [(c["partner"], c["revenue_change"]) for c in r["scorecard"] if c["flags"]], [
+        ("Fabrikam", near(-0.5))
+    ]
+
+
+@held
+def h_scorecard_small_wobble_is_fine() -> Pair:
+    s = Shop().serve(fill=0.4, span=(-30, -7)).serve(fill=0.36, span=(-6, 0))
+    r = s.w.call("ss_demand_scorecard", start_date="last_7_days")
+    return [c["partner"] for c in r["scorecard"] if c["flags"]], []
+
+
+@held
+def h_win_rate_is_wins_over_bids() -> Pair:
+    r = Shop().serve(fill=0.3, bid=0.63).w.call("ss_demand_scorecard", start_date="yesterday")
+    return next(c["win_rate"] for c in r["scorecard"] if c["partner"] == "Fabrikam"), near(0.5)
+
+
+@held
+def h_scorecard_leaves_out_a_silent_partner() -> Pair:
+    r = Shop().w.call("ss_demand_scorecard", start_date="yesterday")
+    return sorted(c["partner"] for c in r["scorecard"]), ["Partner One", "Partner Two"]
+
+
+@held
+def h_healthy_pods() -> Pair:
+    return "diagnosis" in pods()["supply_tags"][0], False
+
+
+@held
+def h_no_pods_at_all() -> Pair:
+    r = Shop().serve().w.call("ss_pod_performance", start_date="last_7_days")
+    return r["supply_tags"], []
+
+
+@held
+def h_errors_of_one_tag() -> Pair:
+    s = Shop().serve(errors={402: 0.05})
+    s.w.serve(s.peers[0], s.st, 10_000, errors={303: 0.5})
+    r = s.w.call("ss_vast_errors", demand_tag=str(s.dt), start_date="last_7_days")
+    return [(t["demand_tag"], [c["code"] for c in t["top_codes"]]) for t in r["demand_tags"]], [
+        ("Adatum CTV", ["402"])
+    ]
+
+
+@held
+def h_steady_errors_are_not_a_rise() -> Pair:
+    r = Shop().serve(errors={402: 0.03}).w.call("ss_vast_errors", start_date="last_7_days")
+    return "no tag rose" in r["verdict"], True
+
+
+@held
+def h_wrapper_timeout_code() -> Pair:
+    r = Shop().serve(errors={1612: 0.1}).w.call("ss_vast_errors", start_date="last_7_days")
+    t = next(t for t in r["demand_tags"] if t["demand_tag"] == "Adatum CTV")
+    return "timed out" in t["top_codes"][0]["meaning"], True
+
+
+@held
+def h_map_clean() -> Pair:
+    return Shop().serve().w.call("ss_supply_demand_map")["issues"], []
+
+
+@held
+def h_map_orders_by_tier() -> Pair:
+    s = Shop(tier=0).serve()
+    row = s.w.call("ss_supply_demand_map")["waterfalls"][0]["demand"]
+    return [d["demand_tag"] for d in row], ["Adatum CTV", "Peer One", "Peer Two"]
+
+
+@held
+def h_map_empty_waterfall() -> Pair:
+    s = Shop().serve()
+    s.w.supply("Contoso Empty", s.pub, 5.0)
+    return any("Contoso Empty" in i for i in s.w.call("ss_supply_demand_map")["issues"]), True
+
+
+# ------------------------------------------------------------------------------- reports and the connector
+
+
+@held
+def h_two_accounts_share_a_cache_not_answers() -> Pair:
+    a, b = Shop(), Shop()
+    b.w.traffic(b.st, 50_000)
+    cache = ReportCache()
+    q = ReportQuery(
+        start_date=a.w.day(0), end_date=a.w.day(0), dimensions=[], timezone="America/New_York"
+    )
+    one, two = (
+        a.w.connector(cache, "one@example.com").report(q),
+        b.w.connector(cache, "two@example.com").report(q),
+    )
+    return (one.rows[0].requests, two.rows[0].requests), (100_000, 150_000)
+
+
+@held
+def h_percent_and_fraction_accounts_agree() -> Pair:
+    got = []
+    for percents in (True, False):
+        s = Shop(SS(percents=percents)).serve(fill=0.31)
+        r = s.w.call(
+            "ss_report",
+            dimensions=["demand_tag_id"],
+            metrics=["fill_rate", "bid_rate"],
+            interval="cumulative",
+        )
+        got.append([(x["fill_rate"], x["bid_rate"]) for x in r["rows"]])
+    return [x for row in got[0] for x in row], [near(x, 1e-6) for row in got[1] for x in row]
+
+
+@held
+def h_rpm_is_revenue_per_thousand_impressions() -> Pair:
+    r = (
+        Shop()
+        .serve(ecpm=11.0)
+        .w.call(
+            "ss_report", dimensions=["demand_tag_id"], metrics=["rpm", "cpm"], interval="cumulative"
+        )
+    )
+    x = next(x for x in r["rows"] if x["demand_tag_name"] == "Adatum CTV")
+    return (x["rpm"], x["cpm"]), (near(11.0), near(2.0))
+
+
+@held
+def h_hours_of_one_day() -> Pair:
+    s = Shop()
+    s.w.supply_facts.clear()
+    s.w.traffic(s.st, 2_000, hours=range(8, 10))
+    r = s.w.call("run_report", dimensions=["hour"], start_date="yesterday", end_date="yesterday")
+    return [(int(x["hour"]), x["requests"]) for x in r["rows"] if x.get("requests")], [
+        (8, 1_000),
+        (9, 1_000),
+    ]
+
+
+@held
+def h_filter_by_publisher() -> Pair:
+    s = Shop()
+    other = s.w.supply("Northwind CTV", s.w.publisher("Northwind"), 5.0)
+    s.w.traffic(other, 7_000)
+    r = s.w.call(
+        "run_report",
+        dimensions=["ad_unit"],
+        filters={"site": ["northwind"]},
+        start_date="yesterday",
+    )
+    return [(x["ad_unit"], x["requests"]) for x in r["rows"]], [("Northwind CTV", 7_000)]
+
+
+@held
+def h_unknown_name_in_a_filter_is_refused() -> Pair:
+    s = Shop()
+    return refused(
+        lambda: s.w.call(
+            "run_report",
+            dimensions=["date"],
+            filters={"demand": ["Litware"]},
+            start_date="yesterday",
+        ),
+        "Litware",
+    )
+
+
+@held
+def h_report_over_many_pages() -> Pair:
+    s = Shop(SS(page_rows=7)).serve()
+    with pytest.MonkeyPatch.context() as mp:  # the documented page is 20,000 rows
+        mp.setattr("openads_springserve.connector.PAGE_ROWS", 7)
+        r = s.w.call(
+            "run_report",
+            dimensions=["date"],
+            start_date=s.w.day(-19).isoformat(),
+            end_date=s.w.day(0).isoformat(),
+            limit=100,
+        )
+    return (len(r["rows"]), sum(x["requests"] for x in r["rows"])), (20, 2_000_000)
+
+
+@held
+def h_slow_report_is_waited_for() -> Pair:
+    s = Shop()
+    s.w.polls_needed = 6
+    return s.w.call("run_report", dimensions=["date"], start_date="yesterday")["rows"][0][
+        "requests"
+    ], 100_000
+
+
+@held
+def h_login_expires_halfway() -> Pair:
+    s = Shop()
+    c = s.w.connector()
+    c.entities()
+    s.w.t += 7_300
+    q = ReportQuery(start_date=s.w.day(0), end_date=s.w.day(0), dimensions=[], timezone=s.w.tz)
+    return c.report(q).rows[0].requests, 100_000
+
+
+@held
+def h_twenty_reports_stay_under_the_limit() -> Pair:
+    s = Shop()
+    c = s.w.connector()
+    for n in range(-19, 1):
+        c.report(
+            ReportQuery(start_date=s.w.day(n), end_date=s.w.day(n), dimensions=[], timezone=s.w.tz)
+        )
+    calls = [t for t, _, p, _ in s.w.requests if p.endswith("/report")]
+    return max(sum(1 for u in calls if t - 60 < u <= t) for t in calls) <= 10, True
+
+
+@held
+def h_changes_by_type_keep_their_names() -> Pair:
+    """A demand tag and a campaign can have the same id."""
+    s = Shop()
+    s.w.objects["campaigns"].append(
+        {**s.w.raw("campaigns", s.w.campaign("Adatum Holiday")), "id": s.dt}
+    )
+    s.w.change("DemandTag", s.dt, "Changed Timeout", n=0)
+    return s.w.call("change_history", start_date="last_7_days")["changes"][0][
+        "entity_name"
+    ], "Adatum CTV"
+
+
+@held
+def h_changes_outside_the_dates_are_left_out() -> Pair:
+    s = Shop()
+    for n in (-20, -3, 1):
+        s.w.change("DemandTag", s.dt, f"Changed Rate {n}", n=n, hour=5)
+    r = s.w.call(
+        "change_history", start_date=s.w.day(-5).isoformat(), end_date=s.w.day(0).isoformat()
+    )
+    return [e["new_value"] for e in r["changes"]], ["Changed Rate -3"]
+
+
+@held
+def h_no_drop_on_a_steady_account() -> Pair:
+    s = Shop().serve(span=(-45, 0))
+    s.w.traffic(s.st, 100_000, span=(-45, -31))
+    for p in s.peers:
+        s.w.serve(p, s.st, 80_000, fill=0.3, span=(-45, -31))
+    return s.w.call("diagnose_revenue_drop")["is_anomaly"], False
+
+
+@held
+def h_drop_from_one_publisher() -> Pair:
+    w = SS()
+    for name, last in (("Contoso", 100_000), ("Northwind", 10_000)):
+        st = w.supply(f"{name} CTV", w.publisher(name), 5.0)
+        dt = w.demand(f"{name} Deal", [(st, 1, 1)], partner="Fabrikam")
+        for n, span in ((100_000, (-45, -1)), (last, (0, 0))):
+            w.traffic(st, n, span=span)
+            w.serve(dt, st, n, span=span)
+    r = w.call("diagnose_revenue_drop")
+    return (r["is_anomaly"], "Northwind" in r["where"][0]["value"]), (True, True)
+
+
+# =============================================================================== second fresh set
+
+
+def one(rows: list[dict[str, Any]], key: str, name: str) -> dict[str, Any]:
+    return next(r for r in rows if r[key] == name)
+
+
+@held
+def k_two_supply_tags_add_up() -> Pair:
+    s = Shop().serve(20_000, fill=0.5)
+    two = s.w.supply(
+        "Contoso Two",
+        s.pub,
+        5.0,
+        demand_tag_priorities=[{"demand_tag_id": s.dt, "tier": 1, "priority": 1}],
+    )
+    s.w.traffic(two, 100_000)
+    s.w.serve(s.dt, two, 80_000, fill=0.25)
+    p = s.doctor()["performance"]
+    return (p["requests"], p["impressions"], p["fill_rate"]), (700_000, 210_000, 0.3)
+
+
+@held
+def k_window_of_three_days() -> Pair:
+    return Shop().serve(10_000, fill=0.5).doctor(days=3)["performance"]["impressions"], 15_000
+
+
+@held
+def k_below_the_floor_on_one_supply_tag_only() -> Pair:
+    s = Shop(rate=9.0).serve(ecpm=9.0)
+    two = s.w.supply(
+        "Contoso Premium",
+        s.pub,
+        10.0,
+        demand_tag_priorities=[{"demand_tag_id": s.dt, "tier": 1, "priority": 1}],
+    )
+    s.w.traffic(two, 100_000)
+    top = next(c for c in s.doctor()["causes"] if c["cause"] == "rate_under_floor")
+    return ("Contoso Premium" in top["finding"], "Contoso CTV Preroll" in top["finding"]), (
+        True,
+        False,
+    )
+
+
+@held
+def k_far_down_the_waterfall() -> Pair:
+    s = Shop(tier=5).serve(2_000)
+    top = s.doctor()["causes"][0]
+    return (top["cause"], s.doctor()["waterfall"][0]["tags_ahead"]), ("waterfall_position", 2)
+
+
+@held
+def k_alone_in_the_waterfall() -> Pair:
+    w = SS()
+    st = w.supply("Contoso Solo", w.publisher("Contoso"), 5.0)
+    w.traffic(st, 100_000)
+    dt = w.demand("Adatum", [(st, 1, 1)])
+    w.serve(dt, st, 95_000)
+    return [c["cause"] for c in w.call("ss_delivery_doctor", tag=str(dt))["causes"]], []
+
+
+@held
+def k_goal_and_flight_not_begun() -> Pair:
+    s = Shop(goal=100_000, start=5, end=9)
+    p = s.doctor()["pacing"]
+    return (p["delivered_impressions"], p["share_of_flight_gone"]), (0, 0)
+
+
+@held
+def k_one_day_flight() -> Pair:
+    s = Shop(goal=10_000, start=1, end=1)
+    p = s.doctor()["pacing"]
+    return (p["flight"]["days_left"], p["needed_daily_impressions"]), (1, 10_000)
+
+
+@held
+def k_flight_without_an_end_has_no_pace() -> Pair:
+    return Shop(goal=100_000, start=-5).serve(span=(-5, 0)).doctor()["pacing"], None
+
+
+@held
+def k_last_day_and_far_behind() -> Pair:
+    s = Shop(goal=1_000_000, start=-8, end=1).serve(20_000, fill=0.5, span=(-8, 0))
+    p = s.doctor()["pacing"]
+    return (p["delivered_impressions"], p["will_finish"], p["needed_daily_impressions"]), (
+        90_000,
+        False,
+        910_000,
+    )
+
+
+@held
+def k_older_budget_fields() -> Pair:
+    """The demand tag page also shows the budget on the tag itself."""
+    s = Shop(
+        start=-9,
+        end=10,
+        budget_metric="impressions",
+        budget_period="lifetime",
+        budget_value=400_000,
+    )
+    return s.serve(span=(-9, 0)).doctor()["pacing"]["goal_impressions"], 400_000
+
+
+@held
+def k_tokyo_account() -> Pair:
+    s = Shop(SS("Asia/Tokyo"), goal=100_000, start=-4, end=5).serve(5_000, fill=1.0, span=(-4, 0))
+    f = s.doctor()["pacing"]
+    return (f["flight"]["start"], f["flight"]["end"], f["delivered_impressions"]), (
+        s.w.day(-4).isoformat(),
+        s.w.day(5).isoformat(),
+        25_000,
+    )
+
+
+@held
+def k_http_error_code() -> Pair:
+    top = Shop().serve(errors={1606: 0.3}).doctor()["causes"][0]
+    return "http error" in top["finding"].lower(), True
+
+
+@held
+def k_few_errors_are_normal() -> Pair:
+    return Shop().serve(errors={402: 0.01}).causes(), []
+
+
+@held
+def k_lower_bids_but_enough() -> Pair:
+    return Shop().serve(bid=0.5, fill=0.35).causes(), []
+
+
+@held
+def k_id_beats_name() -> Pair:
+    """A tag named after another tag's id."""
+    s = Shop().serve()
+    s.w.demand(str(s.dt), [(s.st, 1, 5)])
+    return s.doctor()["demand_tag"], "Adatum CTV"
+
+
+@held
+def k_name_in_capitals() -> Pair:
+    return Shop().serve().doctor(tag="ADATUM CTV")["demand_tag_id"].isdigit(), True
+
+
+@held
+def k_part_of_two_names_is_refused() -> Pair:
+    s = Shop()
+    return refused(lambda: s.doctor(tag="Peer"), "2 objects", "Peer One", "Peer Two")
+
+
+@held
+def k_empty_name_is_refused() -> Pair:
+    s = Shop()
+    return refused(lambda: s.w.call("ss_delivery_doctor", tag="  "))
+
+
+@held
+def k_supply_without_traffic() -> Pair:
+    w = SS()
+    st = w.supply("Contoso Quiet", w.publisher("Contoso"), 5.0)
+    w.demand("Adatum", [(st, 1, 1)])
+    r = w.call("ss_delivery_doctor", tag=str(st))
+    return (r["fill_rate"], bool(r["verdict"])), (None, True)
+
+
+@held
+def k_supply_slow_partner() -> Pair:
+    s = Shop().serve(timeouts=0.4)
+    top = s.doctor(tag=s.st)["causes"][0]
+    return (top["cause"], "40.0% time out" in top["finding"]), ("slow_or_failing_demand", True)
+
+
+# ------------------------------------------------------------------------------- launch QA
+
+
+@held
+def k_qa_missing_app_macros_on_a_ctv_name() -> Pair:
+    return Shop(
+        vast_endpoint_url="https://a.example/v?cb={{CACHEBUSTER}}&w={{WIDTH}}&h={{HEIGHT}}"
+    ).issues(), {"vast_endpoint_url"}
+
+
+@held
+def k_qa_desktop_needs_no_app_macros() -> Pair:
+    w = SS()
+    st = w.supply("Contoso Web", w.publisher("Contoso"), 5.0)
+    dt = w.demand(
+        "Adatum",
+        [(st, 1, 1)],
+        vast_endpoint_url="https://a.example/v?cb={{CACHEBUSTER}}&w={{WIDTH}}&h={{HEIGHT}}",
+    )
+    return w.call("ss_qa_tags", demand_tags=[str(dt)])["tags"][0]["issues"], []
+
+
+@held
+def k_qa_two_faults() -> Pair:
+    return Shop(active=False, rate=3.0).issues(), {"status", "rate"}
+
+
+@held
+def k_qa_campaign_ended() -> Pair:
+    s = Shop(end=30)
+    s.w.raw("demand_tags", s.dt)["campaign_id"] = s.w.campaign("Adatum Holiday", start=-30, end=-4)
+    return "end_date" in s.issues(), True
+
+
+@held
+def k_qa_campaign_rate_under_the_floor() -> Pair:
+    s = Shop(rate=20.0)
+    s.w.raw("demand_tags", s.dt)["campaign_id"] = s.w.campaign("Adatum Holiday", rate=4.0)
+    return s.issues(), {"rate"}
+
+
+@held
+def k_qa_floor_zero_text() -> Pair:
+    s = Shop(rate=0.5)
+    s.w.raw("supply_tags", s.st)["rpm_floor"] = "0.0"
+    return s.issues(), set()
+
+
+@held
+def k_qa_unknown_tag() -> Pair:
+    s = Shop()
+    return refused(lambda: s.w.call("ss_qa_tags", demand_tags=["Litware"]), "Litware")
+
+
+@held
+def k_qa_counts() -> Pair:
+    s = Shop(rate=2.0)
+    s.w.demand("Old", [(s.st, 2, 1)], active=False)
+    r = s.w.call("ss_qa_tags")
+    return (r["passed"], r["failed"]), (2, 1)  # only active tags unless asked
+
+
+@held
+def k_io_two_lines_one_wrong() -> Pair:
+    s = booked()
+    s.w.demand("Adatum Midroll", [(s.st, 1, 5)], goal=90_000, start=2, end=20, rate=12.0)
+    a, b = s.w.day(2), s.w.day(20)
+    text = f"Name,Start,End,Impressions,CPM\nAdatum CTV,{a},{b},500000,12\nAdatum Midroll,{a},{b},100000,12\n"
+    r = s.w.call("ss_qa_tags", io=text)
+    return {t["demand_tag"]: [i["check"] for i in t["issues"] if "io" in i.get("evidence", {})] for t in r["tags"]}, {
+        "Adatum CTV": [], "Adatum Midroll": ["goal_impressions"]}  # fmt: skip
+
+
+@held
+def k_io_name_in_another_case() -> Pair:
+    return io_diffs(booked(), **{"Line name": "ADATUM  ctv"}), {}
+
+
+@held
+def k_io_dash_style() -> Pair:
+    s = Shop(
+        goal=500_000,
+        start=2,
+        end=20,
+        name="Adatum – CTV",
+        country_targeting="White List",
+        country_codes=["US"],
+    )
+    return io_diffs(s, **{"Line name": "Adatum - CTV"}), {}
+
+
+@held
+def k_io_tiny_rate_difference() -> Pair:
+    return io_diffs(booked(rate=12.05)), {"cpm": "12.05"}
+
+
+@held
+def k_io_start_a_day_early() -> Pair:
+    s = booked(start=1)
+    return io_diffs(s), {"start_date": s.w.day(1).isoformat()}
+
+
+@held
+def k_io_supply_tags() -> Pair:
+    s = booked()
+    r = s.w.call("ss_qa_tags", io=f"Tag ID,Supply\n{s.dt},Contoso CTV Midroll\n")
+    return [i["check"] for i in r["tags"][0]["issues"]], ["supply_tags"]
+
+
+@held
+def k_io_supply_tags_match() -> Pair:
+    s = booked()
+    return s.w.call("ss_qa_tags", io=f"Tag ID,Supply\n{s.dt},Contoso CTV Preroll\n")["tags"][0][
+        "issues"
+    ], []
+
+
+@held
+def k_io_unreadable_date() -> Pair:
+    s = booked()
+    return refused(lambda: s.w.call("ss_qa_tags", io=order(Start="soon", End=s.w.day(20))), "soon")
+
+
+@held
+def k_io_without_a_name_column() -> Pair:
+    return refused(
+        lambda: Shop().w.call("ss_qa_tags", io="Impressions,CPM\n1000,3\n"), "name", "demand_tag_id"
+    )
+
+
+# ------------------------------------------------------------------------------- floors
+
+
+@held
+def k_audit_two_faults_on_two_tags() -> Pair:
+    s = Shop(rate=7.0).serve(ecpm=7.0)
+    two = s.w.supply("Contoso Open", s.pub, None)
+    s.w.traffic(two, 50_000)
+    s.w.serve(s.w.demand("Litware", [(two, 1, 1)]), two, 40_000)
+    return audit(s), {("rate_under_floor", "Contoso CTV Preroll"), ("no_floor", "Contoso Open")}
+
+
+@held
+def k_audit_rate_equal_to_the_floor() -> Pair:
+    return audit(Shop(rate=8.0).serve(ecpm=8.0)), set()
+
+
+@held
+def k_audit_floor_changed_twice() -> Pair:
+    s = Shop().serve()
+    for n in (-20, -4):
+        s.w.change("SupplyTag", s.st, "Changed Rpm floor", n=n)
+    return s.w.call("ss_floor_audit")["supply_tags"][0]["last_floor_change"][:10], s.w.day(
+        -4
+    ).isoformat()
+
+
+@held
+def k_simulate_zero_floor() -> Pair:
+    s = Shop().serve()
+    r = s.w.call("floor_simulate", new_floor=0.0, ad_unit=str(s.st))
+    return r["revenue_change"]["amount"] <= 0 or r["impressions_gained"] > 0, True
+
+
+@held
+def k_landscape_counts_all_impressions() -> Pair:
+    """Two peers at 24,000 a day and the tag at 32,000, for 14 days."""
+    s = Shop().serve()
+    r = s.w.call("floor_simulate", new_floor=9.0, ad_unit=str(s.st))
+    return r["current"]["impressions"], 14 * 80_000
+
+
+# ------------------------------------------------------------------------------- scorecard, pods, errors, map
+
+
+@held
+def k_scorecard_new_partner() -> Pair:
+    r = Shop().serve(span=(-6, 0)).w.call("ss_demand_scorecard", start_date="last_7_days")
+    c = one(r["scorecard"], "partner", "Fabrikam")
+    return (c["revenue_change"], c["flags"]), (None, [])
+
+
+@held
+def k_scorecard_adds_a_partners_tags() -> Pair:
+    s = Shop().serve(10_000, fill=0.5, ecpm=10)
+    s.w.serve(s.w.demand("Adatum Two", [(s.st, 1, 6)]), s.st, 30_000, fill=0.1, ecpm=20)
+    c = one(
+        s.w.call("ss_demand_scorecard", start_date="yesterday")["scorecard"], "partner", "Fabrikam"
+    )
+    return (c["impressions"], c["fill_rate"], c["revenue"]["amount"]), (8_000, 0.2, 110.0)
+
+
+@held
+def k_scorecard_bad_level() -> Pair:
+    return refused(lambda: Shop().w.call("ss_demand_scorecard", level="publisher"), "level")
+
+
+@held
+def k_scorecard_errors_went_up() -> Pair:
+    s = Shop().serve(errors={402: 0.01}, span=(-30, -7)).serve(errors={402: 0.09}, span=(-6, 0))
+    r = s.w.call("ss_demand_scorecard", start_date="last_7_days")
+    return [c["partner"] for c in r["scorecard"] if c["flags"]], ["Fabrikam"]
+
+
+@held
+def k_two_pod_tags_in_one_router() -> Pair:
+    w = SS()
+    pub = w.publisher("Contoso")
+    ids = [
+        w.supply(n, pub, 5.0, pod={"id": 60 + i, "max_duration": 90})
+        for i, n in enumerate(("Mid A", "Mid B"))
+    ]
+    dt = w.demand("A", [(i, 1, 1) for i in ids])
+    for sid, slots in zip(ids, (100_000, 300_000), strict=True):
+        w.traffic(
+            sid,
+            50_000,
+            pod_time_requested=slots * 30,
+            pod_time_filled=slots * 15,
+            pod_slot_requests=slots,
+            pod_slots_returned=slots * 0.6,
+        )
+        w.serve(dt, sid, slots, fill=0.5)
+    w.router("R", ids)
+    r = w.call("ss_pod_performance", start_date="last_7_days")["routers"][0]
+    return (r["slot_fill_rate"], r["returned_rate"], r["pod_time_fill_rate"]), (near(0.5), 0.6, 0.5)
+
+
+@held
+def k_error_spike_in_a_new_code() -> Pair:
+    s = (
+        Shop()
+        .serve(errors={303: 0.01}, span=(-30, -7))
+        .serve(errors={303: 0.01, 1601: 0.2}, span=(-6, 0))
+    )
+    t = one(
+        s.w.call("ss_vast_errors", start_date="last_7_days")["demand_tags"],
+        "demand_tag",
+        "Adatum CTV",
+    )
+    return t["top_codes"][0]["code"], "1601"
+
+
+@held
+def k_lost_auction_is_not_a_fault() -> Pair:
+    r = Shop().serve(errors={1633: 0.2}).w.call("ss_vast_errors", start_date="last_7_days")
+    t = one(r["demand_tags"], "demand_tag", "Adatum CTV")
+    return "lost on price" in t["top_codes"][0]["meaning"], True
+
+
+@held
+def k_no_errors_anywhere() -> Pair:
+    return bool(Shop().w.call("ss_vast_errors", start_date="last_7_days")["verdict"]), True
+
+
+@held
+def k_map_deleted_tag() -> Pair:
+    s = Shop().serve()
+    s.w.raw("supply_tags", s.st)["demand_tag_priorities"].append(
+        {"demand_tag_id": 99, "tier": 2, "priority": 1}
+    )
+    return s.w.call("ss_supply_demand_map")["issues"], [
+        "Contoso CTV Preroll: demand tag 99 no longer exists"
+    ]
+
+
+@held
+def k_map_orphan() -> Pair:
+    s = Shop().serve()
+    s.w.demand("Orphan")
+    return any("Orphan" in i for i in s.w.call("ss_supply_demand_map")["issues"]), True
+
+
+@held
+def k_map_one_tag() -> Pair:
+    s = Shop().serve()
+    s.w.supply("Northwind CTV", s.pub)
+    r = s.w.call("ss_supply_demand_map", supply_tag="northwind")
+    return [w["supply_tag"] for w in r["waterfalls"]], ["Northwind CTV"]
+
+
+# ------------------------------------------------------------------------------- reports
+
+
+@held
+def k_report_by_campaign() -> Pair:
+    s = Shop()
+    s.w.raw("demand_tags", s.dt)["campaign_id"] = s.w.campaign("Adatum Holiday")
+    s.serve(10_000, fill=0.5)
+    r = s.w.call("run_report", dimensions=["order"], start_date="yesterday")
+    return {x["order"]: x["impressions"] for x in r["rows"]}.get("Adatum Holiday"), 5_000
+
+
+@held
+def k_report_by_device_and_country() -> Pair:
+    s = Shop()
+    s.w.supply_facts.clear()
+    s.w.traffic(s.st, 1_000, device=2, country="GB")
+    s.w.traffic(s.st, 3_000, device=7, country="GB")
+    r = s.w.call("run_report", dimensions=["device", "country"], start_date="yesterday")
+    return sorted(x["requests"] for x in r["rows"] if x.get("requests")), [1_000, 3_000]
+
+
+@held
+def k_filter_by_two_countries() -> Pair:
+    s = Shop()
+    for c, n in (("GB", 500), ("FR", 700), ("DE", 900)):
+        s.w.traffic(s.st, n, country=c)
+    r = s.w.call(
+        "run_report",
+        dimensions=["country"],
+        filters={"country": ["GB", "FR"]},
+        start_date="yesterday",
+    )
+    return {x["country"]: x["requests"] for x in r["rows"]}, {"GB": 500, "FR": 700}
+
+
+@held
+def k_same_name_supply_tags_stay_apart() -> Pair:
+    s = Shop()
+    twin = s.w.supply("Contoso CTV Preroll", s.pub, 5.0)
+    s.w.traffic(twin, 3_000)
+    r = s.w.call("run_report", dimensions=["ad_unit"], start_date="yesterday")
+    return sorted(x["requests"] for x in r["rows"]), [3_000, 100_000]
+
+
+@held
+def k_native_report_by_day() -> Pair:
+    s = Shop()
+    r = s.w.call(
+        "ss_report",
+        dimensions=["supply_tag_id"],
+        metrics=["usable_requests"],
+        start_date=s.w.day(-2).isoformat(),
+        end_date=s.w.day(0).isoformat(),
+    )
+    return [(x["date"][:10], x["usable_requests"]) for x in r["rows"]], [
+        (s.w.day(n).isoformat(), 100_000) for n in (-2, -1, 0)
+    ]
+
+
+@held
+def k_domain_report_too_far_back() -> Pair:
+    s = Shop()
+    ask = {
+        "dimensions": ["app_bundle"],
+        "metrics": ["usable_requests"],
+        "start_date": s.w.day(-20).isoformat(),
+        "end_date": s.w.day(0).isoformat(),
+    }
+    return refused(lambda: s.w.call("ss_report", **ask), "Last 7 Days")
+
+
+@held
+def k_wrong_password() -> Pair:
+    s = Shop()
+    s.w.password = "changed"
+    return refused(lambda: s.w.connector().entities(), "login failed", "401")
+
+
+@held
+def k_server_down() -> Pair:
+    s = Shop()
+    c = s.w.connector()
+    c.entities()
+    s.w.fail = [httpx.Response(500, text="oops")] * 4
+    q = ReportQuery(start_date=s.w.day(0), end_date=s.w.day(0), dimensions=[], timezone=s.w.tz)
+    return refused(lambda: c.report(q), "SpringServe", "500")
+
+
+@held
+def k_line_drops_once() -> Pair:
+    """A dropped connection is an error in plain words, not a crash."""
+    s = Shop()
+    s.w.fail = [httpx.ConnectError("gone")]
+    return refused(lambda: s.w.connector().entities(), "SpringServe", "ConnectError")
+
+
+@held
+def k_told_to_wait_until_a_date() -> Pair:
+    s = Shop()
+    c = s.w.connector()
+    c.entities()
+    s.w.fail = [httpx.Response(429, headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"})]
+    q = ReportQuery(start_date=s.w.day(0), end_date=s.w.day(0), dimensions=[], timezone=s.w.tz)
+    return c.report(q).rows[0].requests, 100_000
+
+
+@held
+def k_page_instead_of_json() -> Pair:
+    s = Shop()
+    s.w.fail = [httpx.Response(200, text="<html>maintenance</html>")]
+    return refused(lambda: s.w.connector().entities(), "JSON")
+
+
+@held
+def k_bridge_blames_price() -> Pair:
+    s = Shop().serve(ecpm=20, span=(-30, -7)).serve(ecpm=10, span=(-6, 0))
+    r = s.w.call("revenue_bridge", start_date="last_7_days")
+    return "main driver eCPM" in r["verdict"], True
+
+
+@held
+def k_created_tag_in_the_log() -> Pair:
+    s = Shop()
+    s.w.change("DemandTag", s.dt, "Created", n=-1, action="created")
+    e = s.w.call("change_history", start_date="last_7_days")["changes"][0]
+    return (e["action"], e["entity_id"]), ("create", str(s.dt))
 
 
 @pytest.mark.parametrize("name", FIRST)
