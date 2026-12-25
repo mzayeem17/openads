@@ -16,11 +16,12 @@ from openads_core.runtime import Runtime
 from openads_core.tools.base import ToolSpec, money
 
 from openads_buyside import demo
-from openads_buyside.tables import Aliases, Table, date_order, day, num, read_table
+from openads_buyside.tables import Aliases, Table, day, money_unit, num, read_table
 
 DELIVERY: Aliases = {
     "date": ("date", "day", "report date", "event date", "date utc"),
     "line": (
+        "line",
         "line item",
         "line item name",
         "ad group",
@@ -71,6 +72,7 @@ DELIVERY: Aliases = {
         "auctions",
         "matched requests",
         "bid request count",
+        "available requests",
     ),
     "budget": (
         "budget",
@@ -79,6 +81,8 @@ DELIVERY: Aliases = {
         "planned budget",
         "budget amount",
         "goal budget",
+        "line item budget",
+        "budget segment budget",
     ),
     "imp_goal": (
         "impression goal",
@@ -87,8 +91,14 @@ DELIVERY: Aliases = {
         "booked impressions",
         "impression budget",
     ),
-    "start": ("start date", "flight start", "flight start date", "start"),
-    "end": ("end date", "flight end", "flight end date", "end"),
+    "start": (
+        *("start date", "flight start", "flight start date", "start"),
+        *("line item start date", "budget segment start date"),
+    ),
+    "end": (
+        *("end date", "flight end", "flight end date", "end"),
+        *("line item end date", "budget segment end date"),
+    ),
 }
 PLAN: Aliases = {k: DELIVERY[k] for k in ("line", "budget", "imp_goal", "start", "end")}
 
@@ -129,11 +139,10 @@ class Daily:
 
 def _series(table: Table, key: str) -> tuple[dict[str, dict[date, Daily]], date, date]:
     """{value of ``key``: {day: totals}} plus the first and last day in the report."""
-    order = date_order(table.rows)
     out: dict[str, dict[date, Daily]] = defaultdict(lambda: defaultdict(Daily))
     days: set[date] = set()
     for row in table.rows:
-        d = day(row, "date", order)
+        d = day(row)
         name = row.get(key, "").strip()
         if d is None or not name:
             continue
@@ -182,16 +191,21 @@ def pacing(
     for row in (plan.rows if plan else []) + table.rows:
         name = row.get("line", "").strip()
         if name and any(row.get(k) for k in ("budget", "imp_goal", "end")):
-            goals.setdefault(name, row)
-    order = date_order(table.rows)
+            goals.setdefault(name.lower(), row)
+    ran = {name.lower() for name in series}
+    for name, g in goals.items():
+        if name not in ran:  # planned, and nothing in the report: it never delivered
+            series[g["line"].strip()] = {}
     lines: list[dict[str, Any]] = []
     for name, days in series.items():
-        g = goals.get(name, {})
-        budget, imp_goal = num(g, "budget"), num(g, "imp_goal")
+        g = goals.get(name.lower(), {})
+        # A goal can only be judged on a figure the report has.
+        budget = num(g, "budget") if table.has("spend") else 0.0
+        imp_goal = num(g, "imp_goal") if table.has("impressions") else 0.0
         by_budget = budget > 0
         goal = budget if by_budget else imp_goal
-        start = parse_date(g.get("start"), order) or min(days)
-        end = parse_date(g.get("end"), order)
+        start = parse_date(g.get("start")) or min(days, default=first)
+        end = parse_date(g.get("end"))
         delivered_all = _window(days, start, today)
         delivered = delivered_all.spend if by_budget else delivered_all.impressions
         recent = _window(days, today - timedelta(days=run_days - 1), today)
@@ -211,7 +225,9 @@ def pacing(
         if not goal or end is None:
             entry["status"] = "no goal"
             entry["note"] = (
-                "No budget / impression goal or no end date was found for this line; give a plan with Line, Budget or Impression goal, Start date, End date."
+                "This line has a goal, but the report has no column for what it is measured in (spend for a budget, impressions for an impression goal)."
+                if end and (num(g, "budget") or num(g, "imp_goal"))
+                else "No budget / impression goal or no end date was found for this line; give a plan with Line, Budget or Impression goal, Start date, End date."
             )
             lines.append(entry)
             continue
@@ -276,7 +292,7 @@ def pacing(
         "ended": 6,
         "not started": 7,
     }
-    lines.sort(key=lambda e: (rank[e["status"]], e.get("projected_share_of_goal") or 0))
+    lines.sort(key=lambda e: (rank[e["status"]], e.get("projected_share_of_goal") or 0, e["line"]))
     counts: dict[str, int] = defaultdict(int)
     for e in lines:
         counts[e["status"]] += 1
@@ -294,7 +310,13 @@ def pacing(
         "report_days": {"first": first.isoformat(), "last": last.isoformat()},
         "counts": dict(counts),
         "lines": lines,
-        "notes": table.notes + (plan.notes if plan else []),
+        "notes": table.notes
+        + (plan.notes if plan else [])
+        + (
+            [f"The report stops on {last}, before {today}: days without data count as no delivery."]
+            if today > last
+            else []
+        ),
         "assumptions": [
             "Expected-to-date assumes even delivery across the flight.",
             f"The projection extends the average of the last {run_days} day(s); it ignores planned budget changes and seasonality.",
@@ -373,7 +395,9 @@ def trends(
         )
     rows.sort(key=lambda r: (not r["flags"], -r["spend"]["amount"]))
     flagged = [r for r in rows if r["flags"]]
-    if flagged:
+    if first > prev_end:
+        verdict = f"No trend can be judged: the report starts {first}, so there is nothing before {cur_start} to compare with. Export at least {2 * days} days."
+    elif flagged:
         verdict = f"{len(flagged)} of {len(rows)} {by}(s) need a look over {cur_start} to {last}. First: {flagged[0][by]}: {flagged[0]['flags'][0]}."
     else:
         verdict = f"No {by} moved out of range over {cur_start} to {last} against the {days} day(s) before."
@@ -432,8 +456,8 @@ def deal_check(
     deals: list[dict[str, Any]] = []
     for name, s in series.items():
         kind = kinds.get(name, "")
-        if kind and any(w in kind.lower() for w in ("open", "public")):
-            continue  # open auction rows are not deals
+        if any(w in kind.lower() for w in ("open", "public")) or name.lower().startswith("unknown"):
+            continue  # open auction rows are not deals; DV360 calls them "Unknown or Unpermissioned"
         now, before = _window(s, cur_start, last), _window(s, prev_start, prev_end)
         stage, cause, checks = "spending", "", []
         if now.impressions == 0 and now.spend == 0:
@@ -547,7 +571,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
         return read_table(text, DELIVERY, required=("date", *required), what="delivery report")
 
     def dsp_pacing(
-        report: str, plan: str | None = None, as_of: str | None = None, currency: str = "USD"
+        report: str, plan: str | None = None, as_of: str | None = None, currency: str | None = None
     ) -> dict[str, Any]:
         """Pacing vs goal for each DSP line item or insertion order, with an end-of-flight projection.
 
@@ -564,10 +588,15 @@ def build(rt: Runtime) -> list[ToolSpec]:
         plan_table = (
             read_table(plan_text, PLAN, required=("line",), what="plan") if plan_text else None
         )
-        return pacing(table, plan_table, as_of=_as_of(as_of), currency=currency)
+        return pacing(
+            table,
+            plan_table,
+            as_of=_as_of(as_of),
+            currency=money_unit(currency, table, plan_table),
+        )
 
     def dsp_trends(
-        report: str, by: str = "exchange", days: int = 7, currency: str = "USD"
+        report: str, by: str = "exchange", days: int = 7, currency: str | None = None
     ) -> dict[str, Any]:
         """Win rate, bid rate and CPM trend by exchange or by deal: the last N days against the N before.
 
@@ -575,9 +604,10 @@ def build(rt: Runtime) -> list[ToolSpec]:
         spend; Bids and Bid requests add win rate and bid rate. "demo" uses the synthetic sample.
         by: exchange or deal.
         """
-        return trends(_delivery(report, ()), by=by, days=days, currency=currency)
+        table = _delivery(report, ())
+        return trends(table, by=by, days=days, currency=money_unit(currency, table))
 
-    def dsp_deal_check(report: str, days: int = 7, currency: str = "USD") -> dict[str, Any]:
+    def dsp_deal_check(report: str, days: int = 7, currency: str | None = None) -> dict[str, Any]:
         """Which PMP / PG deals are not spending, at which step they stop, and what to check.
 
         The steps are the ones a publisher checks on their side: no bid requests, not bidding,
@@ -585,7 +615,8 @@ def build(rt: Runtime) -> list[ToolSpec]:
         report: a daily delivery export with Date and a deal column (Inventory Source, Deal);
         Bid requests and Bids show the step. "demo" uses the synthetic sample.
         """
-        return deal_check(_delivery(report, ()), days=days, currency=currency)
+        table = _delivery(report, ())
+        return deal_check(table, days=days, currency=money_unit(currency, table))
 
     return [
         ToolSpec("dsp_pacing", dsp_pacing, ("trader",), title="DSP pacing vs goal"),

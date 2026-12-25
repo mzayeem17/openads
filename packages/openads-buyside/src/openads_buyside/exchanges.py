@@ -22,9 +22,11 @@ def site_domain(value: str) -> str | None:
     v = value.strip().lower()
     v = re.sub(r"^[a-z]+://", "", v).split("/", 1)[0].split(":", 1)[0]
     v = v.removeprefix("www.")
-    if not is_domain(v) or (
-        re.fullmatch(r"(com|net|org|io|tv|air|de|uk|jp)\.[a-z0-9_.]+", v) and v.count(".") >= 2
-    ):
+    app = re.match(r"(com|net|org|io|tv|air|de|uk|jp)\.", v) and v.count(".") >= 2
+    country_site = re.match(r"(de|uk|jp|tv)\.", v) and v.endswith(
+        (".com", ".net", ".org", ".example")
+    )
+    if not is_domain(v) or (app and not country_site):
         return None
     return v
 

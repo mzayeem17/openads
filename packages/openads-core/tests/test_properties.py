@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 import tomllib
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -159,3 +160,19 @@ def test_every_line_ending_and_delimiter_reads_the_same() -> None:
         for mark in ",;\t|":
             other = text.replace("\n", end).replace(",", mark)
             assert [(r.day, r.impressions) for r in read_partner_report(other).rows] == want
+
+
+def test_numbers_in_indian_grouping_and_out_of_range() -> None:
+    from openads_core.reconcile.importer import parse_number
+
+    assert [parse_number(s) for s in ("₹1,25,000", "12,34,567", "1,234", "12,5")] == [125_000, 1_234_567, 1234, 12.5]  # fmt: skip
+    assert parse_number("1e999") is None
+
+
+def test_utf_16_downloads_are_read(tmp_path: Path) -> None:
+    from openads_core.files import read_input
+
+    for encoding in ("utf-16", "utf-8", "utf-8-sig"):
+        file = tmp_path / f"{encoding}.csv"
+        file.write_text("Kampagne\tKosten\nSchuhe günstig\t5\n", encoding=encoding)
+        assert read_input(str(file)).splitlines()[1] == "Schuhe günstig\t5"

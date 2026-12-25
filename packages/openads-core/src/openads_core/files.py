@@ -12,6 +12,7 @@ is on another machine, so nothing is read from disk unless that folder is set.
 
 from __future__ import annotations
 
+import codecs
 import csv
 import io
 import os
@@ -84,9 +85,10 @@ def read_input(source: str, suffixes: Iterable[str] = TABLES, *, max_bytes: int 
     """
     if not looks_like_path(source):
         return source
-    return require(Path(source.strip()), suffixes, max_bytes=max_bytes).read_text(
-        encoding="utf-8-sig", errors="replace"
-    )
+    raw = require(Path(source.strip()).expanduser(), suffixes, max_bytes=max_bytes).read_bytes()
+    # "Excel .csv" downloads (Google Ads, Excel's Unicode Text) are UTF-16
+    utf16 = raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    return raw.decode("utf-16" if utf16 else "utf-8-sig", errors="replace")
 
 
 def csv_rows(text: str) -> list[list[str]]:
