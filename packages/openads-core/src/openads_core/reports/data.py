@@ -20,7 +20,11 @@ def daily(
     dims: Iterable[Dimension] = (),
     filters: dict[Dimension, list[str]] | None = None,
 ) -> Series:
-    """Rows by (slice) and day. The slice key is the tuple of dimension values (``()`` = total)."""
+    """Rows by (slice) and day. The slice key is the tuple of dimension values (``()`` = total).
+
+    Ad servers leave out rows with no traffic. A slice that has delivered before gets a zero row for
+    each later day the account has data, so a partner that went dark is a drop, not a gap.
+    """
     dims = list(dims)
     q = ReportQuery(
         start_date=start,
@@ -33,6 +37,12 @@ def daily(
     for r in c.report(q).rows:
         key = tuple(r.dimensions.get(d.value, "") for d in dims)
         out[key][date.fromisoformat(r.dimensions["date"])] = r
+    days = sorted({d for by_day in out.values() for d in by_day})
+    for by_day in out.values():
+        since = min(by_day)
+        for d in days:
+            if d > since and d not in by_day:
+                by_day[d] = MetricRow(revenue={"amount": 0.0, "currency": c.currency})
     return dict(out)
 
 

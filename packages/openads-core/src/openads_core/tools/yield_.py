@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from openads_core.model import DERIVED_METRICS, Dimension, MetricRow, ReportQuery, sum_rows
+from openads_core.model import (
+    ADDITIVE_MEASURES,
+    DERIVED_METRICS,
+    Dimension,
+    MetricRow,
+    ReportQuery,
+    sum_rows,
+)
 from openads_core.runtime import Runtime
 from openads_core.tools.base import (
     RANGE_WORDS,
@@ -56,6 +63,9 @@ def build(rt: Runtime) -> list[ToolSpec]:
         start, end = resolve_range(rt, start_date, end_date)
         dims = parse_dimensions(dimensions)
         flt = parse_filters(filters)
+        if sort_by not in ADDITIVE_MEASURES + DERIVED_METRICS:
+            names = ", ".join(ADDITIVE_MEASURES + DERIVED_METRICS)
+            raise ValueError(f"unknown sort_by {sort_by!r}; use: {names}")
         out_rows: list[dict[str, Any]] = []
         notes: list[str] = []
         tzs = set()
@@ -69,11 +79,7 @@ def build(rt: Runtime) -> list[ToolSpec]:
             for r in rep.rows:
                 d = r.to_dict()
                 d = {"platform": c.platform.value, **d}
-                d["_sort"] = (
-                    r.measure(sort_by)
-                    if sort_by in DERIVED_METRICS or hasattr(r, sort_by)
-                    else r.revenue.amount
-                )
+                d["_sort"] = r.measure(sort_by)
                 out_rows.append(d)
         out_rows.sort(key=lambda d: (d["_sort"] is None, -(d["_sort"] or 0)))
         total = len(out_rows)

@@ -76,6 +76,10 @@ class Rule:
             raise ValueError(f"rule {self.name!r}: direction must be one of {DIRECTIONS}")
         if self.dimension is not None:
             Dimension(self.dimension)  # raises on an unknown name
+        for k, v in self.filters.items():
+            Dimension(k)
+            if not isinstance(v, list):
+                raise ValueError(f"rule {self.name!r}: filter {k!r} must be a list of values")
 
     def describe(self) -> str:
         where = f" by {self.dimension}" if self.dimension else ""
@@ -180,11 +184,11 @@ def evaluate(
     connectors: list[Connector],
     day: date,
     rules: list[Rule],
-    fetch: Callable[[Connector, date, date, list[Dimension]], Series] | None = None,
+    fetch: Callable[..., Series] | None = None,
 ) -> tuple[list[Alert], int]:
     """Check every rule on ``day``. Returns (alerts, number of slices checked)."""
-    fetch = fetch or (lambda c, s, e, d: daily(c, s, e, d))
-    cache: dict[tuple[str, tuple[str, ...]], Series] = {}
+    fetch = fetch or daily
+    cache: dict[tuple[object, ...], Series] = {}
     alerts: list[Alert] = []
     checked = 0
     for c in connectors:
@@ -193,24 +197,28 @@ def evaluate(
             if rule.platform not in ("all", c.platform.value):
                 continue
             dims = [Dimension(rule.dimension)] if rule.dimension else []
-            ck = (c.platform.value, tuple(d.value for d in dims))
+            flt = {Dimension(k): v for k, v in rule.filters.items()}
+            ck = (c.platform.value, rule.dimension, str(sorted(flt.items())))
             if ck not in cache:
-                cache[ck] = fetch(c, day - timedelta(days=28), day, dims)
+                extra = (flt,) if flt else ()
+                cache[ck] = fetch(c, day - timedelta(days=28), day, dims, *extra)
             series = cache[ck]
             total_usual = sum(
                 weekday_baseline(_rev(v), day).expected or 0.0 for v in series.values()
             )
             for key, by_day in series.items():
                 scope = {d.value: v for d, v in zip(dims, key, strict=True)}
-                if any(scope.get(k) not in vals for k, vals in rule.filters.items()):
-                    continue
                 usual_rev = weekday_baseline(_rev(by_day), day).expected or 0.0
                 if dims and total_usual and usual_rev / total_usual < rule.min_share:
                     continue
                 today = by_day.get(day)
                 if today is None:
                     continue
-                if rule.metric != "requests" and today.requests < rule.min_requests:
+                requests = today.requests
+                if rule.metric not in RATES | {"ecpm", "rpm"}:  # an outage must not look too small
+                    usual = weekday_baseline({d: r.requests for d, r in by_day.items()}, day)
+                    requests = max(requests, usual.expected or 0.0)
+                if rule.metric != "requests" and requests < rule.min_requests:
                     continue
                 checked += 1
                 a = alert_for(rule, c, cur, day, scope, by_day, today)
@@ -259,7 +267,8 @@ def alert_for(
             and (actual >= 1.5 * rule.value or actual <= rule.value / 1.5)
         )
         sev = "high" if big or far else "medium"
-    where = ", ".join(f"{k}={v}" for k, v in scope.items()) or "total"
+    only = {k: "/".join(v) for k, v in rule.filters.items() if k not in scope}
+    where = ", ".join(f"{k}={v}" for k, v in {**only, **scope}.items()) or "total"
     if change is not None and rule.metric in RATES and actual is not None and ref is not None:
         move = f"{(actual - ref) * 100:+.1f} pts vs the {kind}"
     elif change is not None:

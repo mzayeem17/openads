@@ -166,12 +166,11 @@ def publisher_scorecard(c: Connector, month: date) -> dict[str, Any]:
     pstart, pend = month_bounds(start - timedelta(days=1))
     by_site = daily(c, pstart, end, [Dimension.SITE])
     mix = daily(c, start, end, [Dimension.SITE, Dimension.DEMAND_PARTNER])
-    days_now = (end - start).days + 1
-    days_then = (pend - pstart).days + 1
-
     cur_rows = {k[0]: window(v, start, end, cur) for k, v in by_site.items()}
     prev_rows = {k[0]: window(v, pstart, pend, cur) for k, v in by_site.items()}
     covered = {d for v in by_site.values() for d in v}
+    days_now = sum(start <= d <= end for d in covered) or 1
+    days_then = sum(pstart <= d <= pend for d in covered) or 1
     partial = [
         label
         for label, (s, e) in (("this month", (start, end)), ("previous month", (pstart, pend)))

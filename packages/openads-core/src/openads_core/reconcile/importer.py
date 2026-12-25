@@ -7,13 +7,11 @@ in ``notes`` so the result can be checked.
 
 from __future__ import annotations
 
-import csv
-import io
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from openads_core.files import read_input
+from openads_core.files import csv_rows, read_input
 
 # canonical field -> header names, best first. Headers are compared after `_norm`.
 SYNONYMS: dict[str, tuple[str, ...]] = {
@@ -132,6 +130,8 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# A flight or audit date on each row is not the day the impressions were served.
+_FLIGHT_DATE = re.compile(r"\b(start|end|flight|created|updated|modified|expiry|expiration)\b")
 CURRENCY_HINT = re.compile(r"\b(USD|EUR|GBP|INR|CAD|AUD|JPY|BRL|MXN|SGD)\b", re.I)
 SYMBOLS = {"$": "USD", "€": "EUR", "£": "GBP", "₹": "INR", "¥": "JPY"}
 
@@ -221,6 +221,7 @@ class PartnerTable:
     rows: list[PartnerRow]
     columns: dict[str, str]  # canonical -> header used
     currency: str | None = None
+    dollar_sign: bool = False  # currency read from a bare "$", which several currencies use
     notes: list[str] = field(default_factory=list)
     skipped: int = 0
 
@@ -290,6 +291,7 @@ def detect_columns(headers: list[str]) -> dict[str, str]:
                         h
                         for h, n in normed.items()
                         if h not in taken
+                        and not (canon == "date" and not exact and _FLIGHT_DATE.search(n))
                         and (
                             n == name
                             if exact
@@ -305,7 +307,8 @@ def detect_columns(headers: list[str]) -> dict[str, str]:
     return out
 
 
-def parse_number(raw: str | None) -> float | None:
+def parse_number(raw: str | None, decimal_comma: bool = False) -> float | None:
+    """``decimal_comma``: the column writes 1.234,56 (set it when other cells show that)."""
     if raw is None:
         return None
     s = raw.strip()
@@ -313,7 +316,10 @@ def parse_number(raw: str | None) -> float | None:
         return None
     neg = s.startswith("(") and s.endswith(")")
     s = re.sub(r"[^\d.,\-eE]", "", s)
-    if s.count(",") and s.count(".") == 0 and re.fullmatch(r"-?\d{1,3}(,\d{3})+", s) is None:
+    s = re.sub(r"(?<!\d)[eE]|[eE](?!-?\d)", "", s)  # the E of EUR, not of 1.5e6
+    if decimal_comma or 0 <= s.rfind(".") < s.rfind(",") or s.count(".") > 1:
+        s = s.replace(".", "").replace(",", ".")
+    elif s.count(",") and s.count(".") == 0 and re.fullmatch(r"-?\d{1,3}(,\d{3})+", s) is None:
         s = s.replace(",", ".")  # decimal comma, e.g. 12,5
     s = s.replace(",", "")
     try:
@@ -329,20 +335,31 @@ _DATE_FORMATS = (
     "%Y%m%d",
     "%d-%b-%Y",
     "%d %b %Y",
+    "%d %B %Y",
+    "%d-%B-%Y",
     "%b %d, %Y",
     "%B %d, %Y",
     "%d-%b-%y",
     "%Y.%m.%d",
+    "%b %d %Y",
+    "%B %d %Y",
 )
 
 
-def _date_order(values: list[str]) -> str:
-    """'mdy' or 'dmy' for slash/dot dates: day-first only if a first part is over 12."""
-    for v in values:
-        m = re.match(r"^\s*(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})", v)
-        if m and int(m.group(1)) > 12:
-            return "dmy"
-    return "mdy"
+_NUMERIC_DATE = re.compile(r"^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)")
+
+
+def date_order(values: list[str]) -> str:
+    """'mdy' or 'dmy' for dates like 03/11/2026. A part over 12 settles it; otherwise day-first only
+    when that reads as a run of days and month-first does not (03/11, 04/11, 05/11)."""
+    parts = [m for v in values if (m := _NUMERIC_DATE.match(v.strip()))]
+    if any(int(m[1]) > 12 for m in parts):
+        return "dmy"
+    if any(int(m[3]) > 12 for m in parts):
+        return "mdy"
+    days, months = {int(m[1]) for m in parts}, {int(m[3]) for m in parts}
+    in_a_row = len(days) >= 3 and max(days) - min(days) == len(days) - 1
+    return "dmy" if in_a_row and len(months) == 1 else "mdy"
 
 
 def parse_date(raw: str | None, order: str = "mdy") -> date | None:
@@ -352,9 +369,11 @@ def parse_date(raw: str | None, order: str = "mdy") -> date | None:
     if not s:
         return None
     s = re.split(r"[T ](?=\d{1,2}:\d{2})", s)[0].strip()
-    m = re.match(r"^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$", s)
-    if m:
-        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    m = _NUMERIC_DATE.match(s)
+    if m and m.end() == len(s):
+        a, b, y = int(m[1]), int(m[3]), int(m[4])
+        if m[2] == "." and b <= 12:  # dotted dates are day-first everywhere they are used
+            order = "dmy"
         y = y + 2000 if y < 100 else y
         mo, d = (a, b) if order == "mdy" else (b, a)
         try:
@@ -386,17 +405,9 @@ def normalise_country(raw: str | None) -> str | None:
     if raw is None or not raw.strip():
         return None
     s = raw.strip()
-    if len(s) == 2 and s.isalpha():
-        return s.upper()
-    return COUNTRY_NAMES.get(s.lower(), s)
-
-
-def _sniff(text: str) -> csv.Dialect | type[csv.Dialect]:
-    head = "\n".join(text.splitlines()[:20])
-    try:
-        return csv.Sniffer().sniff(head, delimiters=",\t;|")
-    except csv.Error:
-        return csv.excel_tab if head.count("\t") > head.count(",") else csv.excel
+    if (code := COUNTRY_NAMES.get(s.lower())) is not None:  # "UK" is a name; the code is GB
+        return code
+    return s.upper() if len(s) == 2 and s.isalpha() else s
 
 
 def _header_index(rows: list[list[str]]) -> int:
@@ -408,11 +419,21 @@ def _header_index(rows: list[list[str]]) -> int:
     return 0
 
 
+def decimal_comma(counts: list[str], amounts: list[str]) -> bool:
+    """Does this report write 1.234,56? Counts are whole numbers, so 1.234 impressions is 1234."""
+    if any(re.search(r"\.\d{1,2}\D*$|,\d{3}\.", v) for v in amounts + counts):
+        return False
+    if any(re.search(r"\d,\d{1,2}\D*$|\.\d{3},", v) for v in amounts):
+        return True
+    dotted = [v for v in counts if "." in v]
+    return bool(dotted) and all(re.fullmatch(r"\s*\d{1,3}(\.\d{3})+\s*", v) for v in dotted)
+
+
 def read_partner_report(source: str) -> PartnerTable:
     text = load_text(source).lstrip("﻿")
     if not text.strip():
         raise ReportImportError("the report is empty")
-    raw = [r for r in csv.reader(io.StringIO(text), _sniff(text)) if any(c.strip() for c in r)]
+    raw = csv_rows(text)
     hi = _header_index(raw)
     headers = [h.strip() for h in raw[hi]]
     body = raw[hi + 1 :]
@@ -436,34 +457,55 @@ def read_partner_report(source: str) -> PartnerTable:
         i = idx.get(canon)
         return row[i] if i is not None and i < len(row) else None
 
-    order = _date_order([cell(r, "date") or "" for r in body]) if "date" in cols else "mdy"
+    order = date_order([cell(r, "date") or "" for r in body]) if "date" in cols else "mdy"
     if "date" in cols:
-        slashy = any(re.match(r"^\s*\d{1,2}[/.]\d{1,2}[/.]", cell(r, "date") or "") for r in body)
+        numeric = [m for r in body if (m := _NUMERIC_DATE.match((cell(r, "date") or "").strip()))]
+        slashy = bool(numeric)
+        if slashy and all(m[2] == "." for m in numeric):
+            order = "dmy"
         if slashy:
             notes.append(
                 "Dates read as day/month/year."
                 if order == "dmy"
-                else "Dates read as month/day/year (no day above 12 was seen; "
-                "check if the report is day-first)."
+                else "Dates read as month/day/year."
+                + (
+                    ""
+                    if any(int(m[3]) > 12 for m in numeric)
+                    else " No day above 12 was seen: check if the report is day-first."
+                )
             )
 
-    currency = None
+    currency, dollar_sign = None, False
     if "spend" in cols:
         m = CURRENCY_HINT.search(cols["spend"])
         if m:
             currency = m.group(1).upper()
         else:
             sample = next((cell(r, "spend") for r in body if cell(r, "spend")), "") or ""
-            currency = next((c for sym, c in SYMBOLS.items() if sym in sample), None)
+            m = CURRENCY_HINT.search(sample)
+            sign = next((c for sym, c in SYMBOLS.items() if sym in sample), None)
+            currency = m.group(1).upper() if m else sign
+            dollar_sign = not m and "$" in sample
+
+    counts = ("impressions", "gross_impressions", "ivt", "givt", "sivt", "viewable", "measured")
+    comma = decimal_comma(
+        [cell(r, k) or "" for r in body for k in counts if k in cols],
+        [cell(r, "spend") or "" for r in body],
+    )
+    if comma:
+        notes.append("Numbers read with a decimal comma (1.234,56).")
+
+    def number(row: list[str], canon: str) -> float | None:
+        return parse_number(cell(row, canon), comma)
 
     rows: list[PartnerRow] = []
     skipped = 0
     for n, r in enumerate(body, start=hi + 2):
-        first = (r[0] if r else "").strip().lower()
-        if first in TOTAL_WORDS or (cell(r, "date") or "").strip().lower() in TOTAL_WORDS:
+        labels = (r[0], cell(r, "date"), cell(r, "id"), cell(r, "name"))
+        if any((x or "").strip(" :").lower() in TOTAL_WORDS for x in labels):
             skipped += 1
             continue
-        imps = parse_number(cell(r, "impressions"))
+        imps = number(r, "impressions")
         if imps is None:
             skipped += 1
             continue
@@ -471,9 +513,9 @@ def read_partner_report(source: str) -> PartnerTable:
         if "date" in cols and day is None:
             skipped += 1
             continue
-        ivt = parse_number(cell(r, "ivt"))
+        ivt = number(r, "ivt")
         if ivt is None and ("givt" in cols or "sivt" in cols):
-            parts = [parse_number(cell(r, k)) for k in ("givt", "sivt")]
+            parts = [number(r, k) for k in ("givt", "sivt")]
             ivt = (
                 sum(p for p in parts if p is not None)
                 if any(p is not None for p in parts)
@@ -488,12 +530,12 @@ def read_partner_report(source: str) -> PartnerTable:
                 device=normalise_device(cell(r, "device")),
                 country=normalise_country(cell(r, "country")),
                 impressions=imps,
-                gross_impressions=parse_number(cell(r, "gross_impressions")),
+                gross_impressions=number(r, "gross_impressions"),
                 ivt=ivt,
-                viewable=parse_number(cell(r, "viewable")),
-                measured=parse_number(cell(r, "measured")),
-                clicks=parse_number(cell(r, "clicks")),
-                spend=parse_number(cell(r, "spend")),
+                viewable=number(r, "viewable"),
+                measured=number(r, "measured"),
+                clicks=number(r, "clicks"),
+                spend=number(r, "spend"),
             )
         )
     if skipped:
@@ -504,4 +546,11 @@ def read_partner_report(source: str) -> PartnerTable:
         raise ReportImportError("no data rows could be read")
     if "gross_impressions" in cols and cols["impressions"] != cols["gross_impressions"]:
         notes.append(f"Compared '{cols['impressions']}' (not '{cols['gross_impressions']}').")
-    return PartnerTable(rows=rows, columns=cols, currency=currency, notes=notes, skipped=skipped)
+    return PartnerTable(
+        rows=rows,
+        columns=cols,
+        currency=currency,
+        dollar_sign=dollar_sign,
+        notes=notes,
+        skipped=skipped,
+    )

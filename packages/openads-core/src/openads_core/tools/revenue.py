@@ -21,12 +21,14 @@ from openads_core.analysis.drill import (
 from openads_core.connectors.base import Connector
 from openads_core.model import (
     DEMAND_DIMENSIONS,
+    DERIVED_METRICS,
     Dimension,
     Entity,
     MetricRow,
     ReportQuery,
     sum_rows,
 )
+from openads_core.reports.data import daily
 from openads_core.runtime import Runtime
 from openads_core.tools.base import (
     RANGE_WORDS,
@@ -109,16 +111,16 @@ def build(rt: Runtime) -> list[ToolSpec]:
         checked = 0
         notes: list[str] = []
         for c in rt.select(platform):
-            rows = _rows(c, target - timedelta(days=28), target, [Dimension.DATE, *dims])
             series: dict[tuple[str, ...], dict[str, dict[date, float | None]]] = defaultdict(
                 lambda: defaultdict(dict)
             )
-            for r in rows:
-                key = tuple(r.dimensions[d.value] for d in dims)
-                day_ = date.fromisoformat(r.dimensions["date"])
-                for m in mets:
-                    series[key][m][day_] = r.measure(m)
-                series[key]["_rev"][day_] = r.revenue.amount
+            for key, by_day in daily(c, target - timedelta(days=28), target, dims).items():
+                for day_, r in by_day.items():
+                    for m in mets:
+                        # A rate has no value on a day without requests.
+                        known = m not in DERIVED_METRICS or getattr(r, m) is not None
+                        series[key][m][day_] = r.measure(m) if known else None
+                    series[key]["_rev"][day_] = r.revenue.amount
             exp_rev = {k: weekday_baseline(v["_rev"], target).expected or 0.0
                        for k, v in series.items()}  # fmt: skip
             total_exp = sum(exp_rev.values()) or 1.0
@@ -339,7 +341,7 @@ def _diagnose(
     root, steps = drill_down(c, target)
     path = {s.dimension: s.value for s in steps}
     filters = {d: [v] for d, v in path.items()}
-    onset = onset_day(c, target, filters) if steps else target
+    onset = onset_day(c, target, filters)
     points = hourly_profile(c, onset, filters)
     hour = start_hour(points)
     if steps and hour in (None, 0):
@@ -384,7 +386,7 @@ def _diagnose(
     checklist = outside_causes(path, bridge.main_driver, hour, google_share)
 
     where = " → ".join(s.value for s in steps) or "spread across the account"
-    when = f"{hour:02d}:00 {tz}" if hour is not None else "the start of the day"
+    when = f"around {hour:02d}:00 {tz}" if hour is not None else "at the start of the day"
     if onset != target:
         when = f"on {onset:%a} {onset} at {when} and still running"
     share = slice_gap / gap if gap else 0.0
@@ -402,6 +404,8 @@ def _diagnose(
             f"The drop is in {where}: {fmt_pct(slice_change)} "
             f"({_amt(slice_gap, cur)}, {min(share, 1.0):.0%} of the drop), starting {when}."
         )
+    elif onset != target:
+        sentences.append(f"The whole account is down, starting {when}.")
     sentences.append(
         f"{DRIVER_WORDS[bridge.main_driver].capitalize()} drove it "
         f"({_amt(getattr(bridge, bridge.main_driver + '_effect'), cur)}; total "

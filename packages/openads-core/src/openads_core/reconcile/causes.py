@@ -76,7 +76,8 @@ def time_zone(
 ) -> Hint | None:
     """``edges`` holds ad-server counts for the day before and after the period, so the first and
     last day can be fitted too (a shift shows most clearly there when delivery is steady)."""
-    days = _daily(ledger)
+    # A day the partner has nothing for is missing, not shifted.
+    days = [(d, o, t) for d, o, t in _daily(ledger) if t or not o]
     if len(days) < 7:
         return None
     ours = {d: o for d, o, _ in days}

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from openads_core.analysis.baseline import same_weekdays
-from openads_core.connectors.base import Connector
+from openads_core.connectors.base import Connector, UnsupportedError
 from openads_core.model import Dimension, MetricRow, ReportQuery
 
 DRILL_DIMS = (
@@ -122,7 +122,10 @@ def drill_down(
         for dim in dims:
             if dim in filters:
                 continue
-            slices = daily_slices(c, target, [dim], filters)
+            try:
+                slices = daily_slices(c, target, [dim], filters)
+            except UnsupportedError:  # not every platform reports every dimension
+                continue
             if len(slices) < 2:
                 continue
             top = max(slices, key=lambda s: sign * s.gap)

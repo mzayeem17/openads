@@ -136,6 +136,10 @@ def _noise(*key: object, spread: float = 0.06) -> float:
     return 1 + spread * ((h % 20001) / 10000 - 1)
 
 
+def order_id(name: str) -> str:
+    return "ord-" + str(zlib.crc32(name.encode()) % 100000)
+
+
 # --------------------------------------------------------------------------- inventory
 
 
@@ -1361,7 +1365,7 @@ class DemoWorld:
                 et = EntityType.YIELD_GROUP
             parent = None
             if dm.order:
-                parent = "ord-" + str(zlib.crc32(dm.order.encode()) % 100000)
+                parent = order_id(dm.order)
                 orders[parent] = (dm.order, dm.advertiser or dm.partner)
             self.entities[dm.platform].append(
                 Entity(
