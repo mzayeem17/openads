@@ -27,6 +27,7 @@ jobs:
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
+      - run: sudo apt-get update -q && sudo apt-get install -qy libxml2-utils # xmllint, for the IAB schemas
       - run: uv sync --locked --all-packages
       - run: uv run pytest -m corpus -q
         working-directory: packages/${{ matrix.package }}
