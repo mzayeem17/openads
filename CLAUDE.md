@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 OpenAds Core v1 puts every OpenAds ad ops tool in one repo. It is a **uv workspace**: one Python package per folder under `packages/`, all sharing one lockfile and one `.venv`. `packages/ad-debugger-extension` is the exception: it is a TypeScript Chrome extension (Manifest V3, npm) and is excluded from the workspace.
 
-Each package was imported with its full history from its own public repo (`github.com/mzayeem17/<package>`). Those repos still exist and still publish the PyPI releases, so a change made here does not reach users until it is carried over there. This repo is private.
+This is the only repo to change. Each package and `site/` were imported with full history from their own repos (`github.com/mzayeem17/<package>` and `mzayeem17/openads`), which are being retired: do not commit there.
 
 ## Commands
 
@@ -60,6 +60,18 @@ A change to `openads-core` or `adstxt-manager` can break their dependents: run `
 **Standalone tools** (vast-inspector, adstxt-manager, schain-validator, inapp-ad-debugger, creative-safety-scanner) do not use the product kit. Each follows the same layout: a library API exported from `__init__.py`, `cli.py` (typer), `server.py` (MCP server with `ToolAnnotations` on every tool), `demo.py` (synthetic inputs, reached as `demo:<name>` arguments), and `netguard.py` / `localfiles.py`, which block private-network fetches and restrict which local files a tool may read.
 
 **Conventions every tool follows:** money is `{amount, currency}`, rates are fractions (0.25 = 25%), dates are ISO 8601 with the time zone stated, and every tool result starts with a `verdict`, then the evidence, then any `assumptions`.
+
+## Website and nightly check
+
+`site/` is the OpenAds website, a static site built by a standard-library Python script. Copy lives in `content.py`, page templates in `build.py`. Pages say what each tool does, not how it was built. From `site/`: `python3 build.py`, `python3 check_links.py`, `node tests/checker.test.mjs`, and `node serve.mjs` to preview.
+
+`site/assets/adstxt-check.js` is a port of adstxt-manager's `parse.py` and `validate.py`. When those rules change, port the change and run `uv run --package adstxt-manager python scripts/make_expected.py` from `site/`.
+
+`client-check.yml` starts every MCP server **from PyPI**, not from this workspace, with `scripts/claude-mcp.json`. When a server or tool is added or renamed, update that file and `scripts/mcp_client_check.py`.
+
+## Releases
+
+Bump the version in both places, merge, then publish a GitHub release tagged `<package>-v<version>` (for example `vast-inspector-v0.1.3`). `publish.yml` builds that package and uploads it to PyPI through trusted publishing. Release `openads-core` and `adstxt-manager` before the packages that depend on them. Never publish without the owner's approval.
 
 ## Rules
 

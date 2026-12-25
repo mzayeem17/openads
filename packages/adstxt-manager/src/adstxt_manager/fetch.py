@@ -21,7 +21,7 @@ MAX_REDIRECTS = 10
 # Answers that mean "not for you", not "not here": often a bot filter that lets known crawlers through.
 BLOCKED_STATUSES = (401, 403, 405, 406, 429)
 MAX_SECONDS = 120.0  # for one file, however slowly it arrives (sellers.json files can be large)
-DEFAULT_UA = f"adstxt-manager/{__version__} (+https://github.com/mzayeem17/adstxt-manager)"
+DEFAULT_UA = f"adstxt-manager/{__version__} (+https://github.com/mzayeem17/openads-core-v1/tree/main/packages/adstxt-manager)"
 
 
 @dataclass

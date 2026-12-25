@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 GH = "https://github.com/mzayeem17"
+REPO = GH + "/openads-core-v1"
 # The author's LinkedIn profile URL. Leave empty to hide the link.
 LINKEDIN = "https://www.linkedin.com/in/zayeem17/"
 
@@ -251,8 +252,8 @@ TOOLS: list[dict] = [
         "sample_status": "warn",
         "sample": "Open the side panel on any page. It lists every slot with what filled it, replays the Prebid auction with who bid and who timed out, and shows the consent status the page is sending.",
         "quickstart": [
-            "git clone https://github.com/mzayeem17/ad-debugger-extension",
-            "cd ad-debugger-extension",
+            "git clone https://github.com/mzayeem17/openads-core-v1.git",
+            "cd openads-core-v1/packages/ad-debugger-extension",
             "npm install",
             "npm run build",
             "npm run demo",

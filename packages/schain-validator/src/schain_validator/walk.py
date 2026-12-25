@@ -24,7 +24,7 @@ from schain_validator.models import SEVERITY_ORDER, ChainReport, Finding, Hop, S
 from schain_validator.schain import parse_schain, serialize
 from schain_validator.sellersjson import DEFAULT_EXAMPLES, validate_sellers_json
 
-USER_AGENT = f"schain-validator/{__version__} (+https://github.com/mzayeem17/schain-validator)"
+USER_AGENT = f"schain-validator/{__version__} (+https://github.com/mzayeem17/openads-core-v1/tree/main/packages/schain-validator)"
 DEMO_NOTE = "Demo mode: synthetic files from fictional *.example hosts; no network was used."
 
 

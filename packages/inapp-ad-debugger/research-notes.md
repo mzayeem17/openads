@@ -13,7 +13,7 @@ Checked on 2026-12-07. Versions this tool is built against.
 | Consent | [IAB TCF v2](https://github.com/InteractiveAdvertisingBureau/GDPR-Transparency-and-Consent-Framework) | Only the shape of the TC string is checked (base64url core, starts with `C`). The string is not decoded and never output. |
 | US Privacy | [US Privacy String 1.0](https://github.com/InteractiveAdvertisingBureau/USPrivacy) | Four characters, `1` + three of `Y`/`N`/`-`. Deprecated in favour of GPP, still widely sent. |
 | GPP | [Global Privacy Platform](https://github.com/InteractiveAdvertisingBureau/Global-Privacy-Platform) | A GPP string needs `gpp_sid` to say which section applies. |
-| app-ads.txt | [ads.txt 1.1 and app-ads.txt 1.0](https://iabtechlab.com/ads-txt/) | The file lives on the developer website named in the store listing (`appstore:developer_url`). Lookup, fetch and parsing are done by [adstxt-manager](https://github.com/mzayeem17/adstxt-manager) v0.1.0. |
+| app-ads.txt | [ads.txt 1.1 and app-ads.txt 1.0](https://iabtechlab.com/ads-txt/) | The file lives on the developer website named in the store listing (`appstore:developer_url`). Lookup, fetch and parsing are done by [adstxt-manager](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/adstxt-manager) v0.1.0. |
 | MCP | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | `mcp==2.3.0`, `MCPServer`, tools annotated read-only |
 
 ## Rules this tool derives (not in a spec)

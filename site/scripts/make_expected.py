@@ -3,7 +3,7 @@
 The in-browser checker must give the same findings, so its expected output comes from the
 Python tool rather than being written by hand. Run with adstxt-manager installed:
 
-    uv run --with adstxt-manager python scripts/make_expected.py
+    uv run --package adstxt-manager python scripts/make_expected.py
 """
 
 from __future__ import annotations

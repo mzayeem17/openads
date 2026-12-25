@@ -16,7 +16,7 @@ A proxy capture of an app holds the device's advertising ID, consent strings, IP
 
 - Reading a capture is local. Nothing in the capture is sent anywhere, and no request from it is replayed.
 - Only when you ask for the app-ads.txt check (`--app-ads`, `appads`, or the MCP `app_ads` argument) does it send GET requests: the store listing of the bundle, then `/app-ads.txt` on the developer website named there, over http(s) only. With `--app-ads auto` the listing URL is built from the bundle in the capture, so a capture from an untrusted source can make it fetch a public store page of its choosing.
-- Redirects, size caps and timeouts are those of [adstxt-manager](https://github.com/mzayeem17/adstxt-manager), which does the fetching. It refuses `localhost` and literal private, loopback, link-local and reserved IPs unless you pass `--allow-private`. It does not catch a public hostname that resolves to an internal address.
+- Redirects, size caps and timeouts are those of [adstxt-manager](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/adstxt-manager), which does the fetching. It refuses `localhost` and literal private, loopback, link-local and reserved IPs unless you pass `--allow-private`. It does not catch a public hostname that resolves to an internal address.
 - There is no telemetry.
 
 ## The MCP server

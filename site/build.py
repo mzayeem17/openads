@@ -7,13 +7,12 @@ import shutil
 from html import escape as e
 from pathlib import Path
 
-from content import FINDER, GH, GROUPS, HERO, LINKEDIN, TOOLS, USE_CASES
+from content import FINDER, GH, GROUPS, HERO, LINKEDIN, REPO, TOOLS, USE_CASES
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "_site"
 BY_SLUG = {t["slug"]: t for t in TOOLS}
 STATUS = {"fail": "Problem found", "warn": "Needs attention", "ok": "All clear"}
-REPOS = GH + "?tab=repositories"
 ICON_GH = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>'
 ICON_IN = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M1.6 0h12.8A1.6 1.6 0 0 1 16 1.6v12.8a1.6 1.6 0 0 1-1.6 1.6H1.6A1.6 1.6 0 0 1 0 14.4V1.6A1.6 1.6 0 0 1 1.6 0Zm3.2 13.4V6.2H2.5v7.2h2.3ZM3.65 5.2a1.33 1.33 0 1 0 0-2.66 1.33 1.33 0 0 0 0 2.66Zm9.85 8.2V9.45c0-2.1-1.13-3.42-2.9-3.42-.86 0-1.6.42-2 1.05V6.2H6.4v7.2h2.3V9.6c0-.9.5-1.5 1.25-1.5s1.25.55 1.25 1.5v3.8h2.3Z"/></svg>'
 
@@ -64,7 +63,7 @@ def page(title: str, description: str, body: str, root: str, current: str, scrip
       {nav("use-cases.html", "Use cases", "use-cases")}
       {nav("install.html", "Install", "install")}
       {nav("state-of-ads-txt.html", "Research", "research")}
-      <a href="{REPOS}">GitHub</a>
+      <a href="{REPO}">GitHub</a>
     </nav>
   </div>
 </header>
@@ -86,7 +85,7 @@ def page(title: str, description: str, body: str, root: str, current: str, scrip
       <li><a href="{root}state-of-ads-txt.html">State of ads.txt</a></li>
       <li><a href="{root}ads-txt-checker.html">ads.txt checker</a></li>
       <li><a href="{root}tools/openads-core.html">OpenAds core</a></li>
-      <li><a href="{REPOS}">All repositories</a></li>
+      <li><a href="{REPO}">All the code</a></li>
     </ul></nav>
   </div>
   <div class="wrap foot-base">
@@ -207,7 +206,7 @@ def home() -> str:
 
 <section class="wrap section" id="tools">
   <h2>The tools</h2>
-  <p class="section-lede">Ten repositories. Use one, or several together: the platform products call the single-purpose tools when a question needs them.</p>
+  <p class="section-lede">Ten tools. Use one, or several together: the platform products call the single-purpose tools when a question needs them.</p>
   {"".join(groups)}
 </section>
 
@@ -289,7 +288,7 @@ def tool_page(t: dict) -> str:
 <p>In Claude Code, run this once:</p>{code(cc)}
 <p>In Claude Desktop, add this to <code>claude_desktop_config.json</code> (Settings, Developer, Edit Config) and restart:</p>{code(desk)}
 <p>Then ask in plain words. <a href="{root}install.html">More on setup</a>.</p></section>"""
-    links = [f'<a class="btn" href="{GH}/{t["slug"]}">{ICON_GH}<span>Open on GitHub</span></a>']
+    links = [f'<a class="btn" href="{REPO}/tree/main/packages/{t["slug"]}">{ICON_GH}<span>Open on GitHub</span></a>']
     if t["pypi"]:
         links.append(f'<a class="btn quiet" href="https://pypi.org/project/{t["slug"]}/">PyPI</a>')
     head_a = "What you get" if is_core else "What it answers"
@@ -326,7 +325,7 @@ def tool_page(t: dict) -> str:
 <section class="section" id="try"><h2>Try it in a minute</h2><p>{qs_intro}</p>{code(t["quickstart"])}{after}</section>
 {claude}
 <section class="section" id="notes"><h2>Good to know</h2><ul class="plain">{notes}</ul>
-<p>The full feature list, every command and the limits are in the <a href="{GH}/{t["slug"]}#readme">README</a>.</p></section>
+<p>The full feature list, every command and the limits are in the <a href="{REPO}/tree/main/packages/{t["slug"]}#readme">README</a>.</p></section>
 </div>
 <aside class="doc-side" aria-label="About this tool">
   <dl class="glance">
@@ -411,8 +410,8 @@ def install() -> str:
 
 <section class="section"><h2>4. Connect a real account (optional)</h2>
 <dl class="qa">
-<div><dt>Google Ad Manager</dt><dd>A service account added to your network as a user, and the network code, in a local <code>.env</code> file. Start with a read-only role. See the <a href="{GH}/openads-gam#readme">OpenAds GAM README</a>.</dd></div>
-<div><dt>SpringServe</dt><dd>A read-only API user in a local <code>.env</code> file. The live connector is in beta. See the <a href="{GH}/openads-springserve#readme">OpenAds SpringServe README</a>.</dd></div>
+<div><dt>Google Ad Manager</dt><dd>A service account added to your network as a user, and the network code, in a local <code>.env</code> file. Start with a read-only role. See the <a href="{REPO}/tree/main/packages/openads-gam#readme">OpenAds GAM README</a>.</dd></div>
+<div><dt>SpringServe</dt><dd>A read-only API user in a local <code>.env</code> file. The live connector is in beta. See the <a href="{REPO}/tree/main/packages/openads-springserve#readme">OpenAds SpringServe README</a>.</dd></div>
 <div><dt>Buy side</dt><dd>Nothing to connect. Give it the report you already export from your DSP or Google Ads.</dd></div>
 <div><dt>The single-purpose tools</dt><dd>Nothing to connect. They read a tag, a file, a capture or a public URL.</dd></div>
 </dl>
@@ -576,7 +575,7 @@ def research() -> str:
 <li><strong>"Unlisted" is not always the publisher's fault.</strong> The ID may belong to a closed account, or the exchange's sellers.json may be incomplete.</li>
 <li><strong>Refused and unanswered.</strong> Domains that refused this tool (HTTP 401, 403, 405, 406 or 429) count as inconclusive, not as missing a file. Some timeouts may come from the crawl's own load.</li>
 <li><strong>Unreadable sellers.json.</strong> Lines for exchanges without a readable sellers.json count as neither verified nor unlisted.</li>
-<li><strong>No company is named.</strong> The report gives aggregate figures only. The data behind every chart is in <a href="{GH}/openads/blob/main/research/state-of-ads-txt-2026-12.json">the site's repository</a>.</li>
+<li><strong>No company is named.</strong> The report gives aggregate figures only. The data behind every chart is in <a href="{REPO}/blob/main/site/research/state-of-ads-txt-2026-12.json">the site's repository</a>.</li>
 </ul>
 </section>
 </div>
@@ -657,7 +656,7 @@ def checker() -> str:
 <ul class="plain">
 <li>The file is read and checked by code on this page. It is not uploaded, stored or logged.</li>
 <li>The page's content security policy blocks every network connection, so it could not send the file even by mistake.</li>
-<li>No cookies, no analytics. The code is open source in <a href="https://github.com/mzayeem17/openads">the site's repository</a>.</li>
+<li>No cookies, no analytics. The code is open source in <a href="https://github.com/mzayeem17/openads-core-v1/tree/main/site">the site's repository</a>.</li>
 </ul>
 </section>
 </div>

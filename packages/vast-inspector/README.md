@@ -1,6 +1,6 @@
 # vast-inspector
 
-[![CI](https://github.com/mzayeem17/vast-inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/vast-inspector/actions/workflows/ci.yml)
+[![CI](https://github.com/mzayeem17/openads-core-v1/actions/workflows/ci.yml/badge.svg)](https://github.com/mzayeem17/openads-core-v1/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![MCP server](https://img.shields.io/badge/MCP-server-teal.svg)
@@ -9,7 +9,7 @@
 
 ![vast-inspector on the ctv-chain demo](docs/demo.svg)
 
-Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/creative-safety-scanner)
+Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads-core-v1/tree/main/packages/creative-safety-scanner)
 
 > v0.1.2 · Demo mode needs no credentials and no network
 
@@ -126,8 +126,8 @@ The inspector only reads the tag's `vast_endpoint_url`. It never changes anythin
 ## Development
 
 ```bash
-git clone https://github.com/mzayeem17/vast-inspector.git
-cd vast-inspector
+git clone https://github.com/mzayeem17/openads-core-v1.git
+cd openads-core-v1/packages/vast-inspector
 uv sync
 uv run pytest                 # unit tests, no network
 uv run pytest -m live         # opt-in: Google's public IMA sample tags (+ SpringServe if .env is set)
@@ -144,7 +144,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 
 ## Feedback
 
-If a tag is judged wrongly or a check you need is missing, please [open an issue](https://github.com/mzayeem17/vast-inspector/issues). A star helps other ad ops teams find the project.
+If a tag is judged wrongly or a check you need is missing, please [open an issue](https://github.com/mzayeem17/openads-core-v1/issues). A star helps other ad ops teams find the project.
 
 ## License
 
