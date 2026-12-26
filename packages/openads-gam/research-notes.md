@@ -62,6 +62,10 @@ What the GAM connector is built against, checked on 2026-12-06 (REST reference p
 Not proven: a bidder's floor against its real bids. The API gives what a bidder paid, not what it bid, so "tight" means the
 floor is within 10% of its average paid eCPM.
 
+## Google's own MCP server (2026-12-26)
+
+`https://admanager.googleapis.com/mcp` answers `tools/list` without sign-in: 366 tools, 167 marked read-only. They include create, update, approve, archive and delete, availability and delivery forecasts, and reports. We therefore add no more create or edit tools, and explain in the README when to use which. The documentation page we had noted (developers.google.com/ad-manager/api/beta/mcp) returned 404 on this date. We have not made a change through Google's server.
+
 ## Creative check and campaign report (2026-12-26)
 
 | Topic | What we built against | Source |

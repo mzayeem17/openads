@@ -3,6 +3,7 @@
     "openads-gam": { "command": "uvx", "args": ["openads-gam", "serve"] },
     "openads-springserve": { "command": "uvx", "args": ["openads-springserve", "serve"] },
     "openads-buyside": { "command": "uvx", "args": ["openads-buyside", "serve"] },
+    "vast-inspector": { "command": "uvx", "args": ["vast-inspector", "serve"] },
     "adstxt-manager": { "command": "uvx", "args": ["adstxt-manager", "serve"] },
     "schain-validator": { "command": "uvx", "args": ["schain-validator", "serve"] },
     "inapp-ad-debugger": { "command": "uvx", "args": ["inapp-ad-debugger", "serve"] },

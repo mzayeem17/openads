@@ -124,6 +124,26 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
 
 Profiles: `all` (default), `adops`, `yield`, `troubleshoot`, for example `uvx openads-gam serve --profile yield`.
 
+## Working beside Google's own MCP server
+
+Google runs an MCP server for Ad Manager at `https://admanager.googleapis.com/mcp`. On 2026-12-26 it listed 366 tools, 199 of which can change your network. The two do different jobs, and you can connect both.
+
+| Job | Use |
+| --- | --- |
+| Create, edit, approve or archive almost anything in Ad Manager | Google's server |
+| Add or remove a pricing rule, ad unit, key-value, user or placement | Google's server |
+| Look up one object, or run one report you can describe | Either |
+| Find out **why**: a revenue drop, a line that is behind, an empty slot, a gap with a partner | OpenAds |
+| Check the work: an IO against the line items, creatives before upload, floors that overlap or never apply | OpenAds |
+| Close the month, estimate invalid-traffic exposure, write the client's report | OpenAds |
+| A bulk or price change you want to preview, confirm and keep a record of | OpenAds |
+
+**Changes made through Google's server skip OpenAds' safety steps.** There is no OpenAds dry run, no confirm token and no line in `~/.openads/audit.jsonl`, and Google's server can approve and delete. If you connect both:
+
+- Keep Claude's permission prompt on for Google's tools that change something, and read each request before you allow it.
+- Give the account you use there the smallest Ad Manager role that does the job.
+- After a change, ask OpenAds to check it, for example with `gam_qa_line_items` or `gam_pricing_rules_review`. `change_history` shows edits from both, because it reads Ad Manager's own history.
+
 ## Live mode (your own GAM network)
 
 1. In Google Cloud, create a service account and a JSON key, and enable the **Google Ad Manager API**.
