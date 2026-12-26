@@ -158,6 +158,67 @@ class Net:
             "targeting": {"inventoryTargeting": {"targetedAdUnits": [{"adUnit": self.raw(u)["name"]} for u in units]}},
             **raw})  # fmt: skip
 
+    def prices(self, name: str, units: list[str], *subs: tuple[Any, ...], **raw: Any) -> str:
+        """A rule with several prices: ``(id, who, cpm)`` or ``(id, who, cpm, type, more selectors)``.
+
+        ``who``: "" for everything, "open"/"header"/"sdk"/"buyers" for a channel, "open:Kestrel" for a bidder,
+        "google", "dv360" or "remnant"; join several with +."""
+        sets = {"open": ("openBidders", "OPEN_BIDDER"), "header": ("headerBiddingBidders", "HEADER_BIDDER"),
+                "sdk": ("sdkBidders", "SDK_BIDDER"), "buyers": ("authorizedBuyers", "AUTHORIZED_BUYER")}  # fmt: skip
+        out = []
+        for sid, who, cpm, *rest in subs:
+            demand: dict[str, Any] = {}
+            for w in filter(None, who.split("+")):
+                kind, _, bidder = w.partition(":")
+                if kind in sets:
+                    chosen = demand.setdefault(sets[kind][0], {})
+                    if bidder:
+                        chosen.setdefault("bidders", []).append(self.bidder(bidder, sets[kind][1]))
+                    else:
+                        chosen["allSelected"] = True
+                elif kind == "remnant":
+                    demand["remnantLineItemsSelected"] = True
+                else:
+                    demand.setdefault("googleDemandTypes", []).append(
+                        {"google": "GOOGLE_ADS", "dv360": "DISPLAY_VIDEO_360"}[kind]
+                    )
+            selector = ({"demandSelector": demand} if demand else {}) | (
+                rest[1] if len(rest) > 1 else {}
+            )
+            sub = {
+                "id": sid,
+                "cpmThresholdType": rest[0] if rest else "FLOOR",
+                "updateTime": "2026-11-01T00:00:00Z",
+            }
+            if cpm is not None:
+                sub["cpmThreshold"] = {
+                    "currencyCode": self.currency,
+                    "units": str(int(cpm)),
+                    "nanos": round((cpm % 1) * 1e9),
+                }
+            # Google sends the blank selectors too (seen on a real network).
+            blank = {
+                "categorySelector": {},
+                "creativeFormatSelector": {},
+                "durationSelector": {},
+                "sizeSelector": {"targeted": True},
+                "skippabilitySelector": {},
+            }
+            selector["demandSelector"] = {"remnantLineItemsSelected": False} | demand
+            out.append(sub | {"candidateSelector": blank | selector})
+        return self.rule(name, None, units, pricingSubrules=out, **raw)
+
+    def bidder(self, name: str, kind: str = "OPEN_BIDDER") -> str:
+        hit = next((b for b in self.items["bidders"] if b["displayName"] == name), None)
+        if hit is None:
+            hit = {
+                "name": f"{N}/bidders/{700 + len(self.items['bidders'])}",
+                "displayName": name,
+                "buyerTypes": [kind],
+            }
+            self.items["bidders"].append(hit)
+        return str(hit["name"])
+
     def utc(self, d: date, hh: int, mm: int) -> str:
         at = datetime.combine(d, time(hh, mm), ZoneInfo(self.tz)).astimezone(UTC)
         return at.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -306,7 +367,12 @@ class Net:
         if m := re.fullmatch(r"lineItems/(\d+)/creatives", rest):
             return ok({"lineItemCreativeAssociations": [
                 {"creative": self.raw(c)["name"], "status": "ACTIVE"} for c in self.attached[m[1]]]})  # fmt: skip
-        if rest in PREFIX or rest == "changeEvents":
+        if request.method == "PATCH":
+            hit = next(x for x in self.items[rest.split("/")[0]] if x["name"] == path)
+            hit |= {k: body[k] for k in request.url.params["updateMask"].split(",")}
+            self.sent.append((rest, body))
+            return ok(hit)
+        if rest in PREFIX or rest in ("changeEvents", "bidders"):
             return ok({rest: self.items[rest]})
         if m := re.fullmatch(r"lineItems:batchUpdate", rest):
             return ok({"lineItems": []})

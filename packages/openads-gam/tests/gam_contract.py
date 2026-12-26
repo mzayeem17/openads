@@ -24,6 +24,7 @@ METHODS = """
 GET networks/N
 GET networks/N/adUnits
 GET networks/N/adUnits/N
+GET networks/N/bidders
 GET networks/N/changeEvents
 GET networks/N/childPublishers
 GET networks/N/companies
@@ -47,6 +48,7 @@ GET networks/N/users
 GET networks/N/users/N
 GET networks/N/yieldGroups
 GET networks/N/yieldGroups/N
+PATCH networks/N/pricingRules/N
 POST networks/N/companies
 POST networks/N/creatives
 POST networks/N/customTargetingKeys

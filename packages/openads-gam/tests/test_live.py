@@ -472,7 +472,7 @@ def test_pricing_rule_prices(gam: GamLiveConnector, fake: FakeGam) -> None:
     def usd(units: str) -> dict[str, str]:
         return {"currencyCode": "USD", "units": units}
 
-    some = {"sizeSelector": {}}
+    some = {"sizeSelector": {"targeted": True, "sizes": [{"width": 300, "height": 250}]}}
     floor = {"cpmThresholdType": "FLOOR"}
     target = {"cpmThresholdType": "TARGET", "cpmThreshold": usd("9")}
     everyone = floor | {"cpmThreshold": usd("3")}
@@ -481,6 +481,11 @@ def test_pricing_rule_prices(gam: GamLiveConnector, fake: FakeGam) -> None:
     assert fixed_floor([small, big, everyone, target]) == usd("3")
     assert fixed_floor([big, small]) == usd("1")
     assert fixed_floor([target, {"cpmThresholdType": "OPTIMIZED"}]) is None
+    google = floor | {
+        "cpmThreshold": usd("7"),
+        "candidateSelector": {"demandSelector": {"googleDemandTypes": ["GOOGLE_ADS"]}},
+    }
+    assert fixed_floor([google]) is None and fixed_floor([google, everyone]) == usd("3")
 
     fake.subrules = [target]
     out = pricing_rules_review(gam, date(2026, 12, 4), date(2026, 12, 5))

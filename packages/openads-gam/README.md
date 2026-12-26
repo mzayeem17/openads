@@ -104,7 +104,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
 | `gam_unfilled_analysis` | yield, troubleshoot | Where unfilled impressions come from, by ad size, ad unit, device and country |
 | `gam_viewability` | yield | Active View viewability and measurability per ad unit, worst first |
 | `gam_invalid_traffic` | yield, troubleshoot, adops | Invalid-traffic exposure for a month: what Google deducted per child publisher as a share of earnings and against earlier months (networks that use Multiple Customer Management only), publishers Google closed, sites that lean on purchased traffic, and ad requests Google rejected (needs Premium reporting). Gives a CSV for `month_close`. It shows where to look: Google does not say why traffic was flagged, and no tool can predict a deduction |
-| `gam_pricing_rules_review` | yield, troubleshoot | Unified Pricing Rules: floors vs clearing eCPM, fill vs similar units, overlaps, and what the last floor change did |
+| `gam_pricing_rules_review` | yield, troubleshoot | Pricing rules, price by price: who each applies to (everything, a demand channel, one bidder), floors vs clearing eCPM and vs what a named bidder pays, fill vs similar units, overlaps (the higher price wins), prices that never apply, demand left without a price, the 200-rule limit, and what the last floor change did |
 | `floor_breakeven`, `floor_landscape`, `floor_simulate`, `floor_test_review` | yield | Floor and Pricing Lab: break-even fill, where the money sits by price band, what a new floor would do (with a range; give a pricing rule ID, an ad unit or a bid-range CSV), and whether a floor change paid off on revenue per 1,000 requests |
 | `gam_qa_line_items` | adops, troubleshoot | Will it serve? Creatives (attached, approved, sizes), click URLs and trackers (HTTPS, cache-buster), type vs priority, goal, rate, flight, naming |
 | `gam_qa_against_io` | adops | IO CSV (text or file) vs trafficking: dates, time zone, goal, CPM, type, geo, devices, sizes, frequency cap, click URL; missing and extra lines |
@@ -116,6 +116,7 @@ Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config
 | `gam_create_order` | adops | **Write, guarded.** New order (and advertiser if new), created as a draft |
 | `gam_create_line_items` | adops | **Write, guarded.** Direct line items from specs or straight from an IO CSV, as drafts, with pre-flight QA warnings |
 | `gam_create_prebid_line_items` | adops | **Write, guarded.** Prebid price-bucket line items (low, medium, high, auto, dense or custom), Universal Creatives per size, split into orders of 450 |
+| `gam_update_pricing_rule` | adops, yield | **Write, guarded.** Change the CPM of prices an existing pricing rule already has. It cannot add or remove rules, prices or bidders. Applied prices are live at once |
 | `gam_bulk_update_line_items` | adops | **Write, guarded.** End date or extend N days, goal, CPM, priority, frequency cap, delivery rate, status across many line items |
 | `list_accounts`, `inventory_tree`, `targeting_lookup` | all | Network, sites, ad units, key-values |
 
@@ -153,6 +154,7 @@ Set `OPENADS_ENABLE_WRITES=1` and the write tools apply their changes through th
 | `gam_create_order` | Creates the order, and the advertiser if it is new |
 | `gam_create_line_items` | Creates line items (display or video) with ad unit, country and key-value targeting, frequency caps and attached creatives |
 | `gam_create_prebid_line_items` | Creates the price-bucket key and values, the Prebid Universal Creative, the order(s) and one line item per bucket |
+| `gam_update_pricing_rule` | Changes the CPM of existing prices in one pricing rule; refused if the rule changed since the dry run |
 | `gam_bulk_update_line_items` | Updates end date, goal, rate, priority, frequency cap and delivery pace, and pauses or resumes line items |
 
 What to expect:

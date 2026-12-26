@@ -27,6 +27,18 @@
    "request": null,
    "response": "GoogleAdsAdmanagerV1__AdUnit"
   },
+  "GET networks/N/bidders": {
+   "params": [
+    "filter",
+    "orderBy",
+    "pageSize",
+    "pageToken",
+    "parent",
+    "skip"
+   ],
+   "request": null,
+   "response": "GoogleAdsAdmanagerV1__ListBiddersResponse"
+  },
   "GET networks/N/changeEvents": {
    "params": [
     "filter",
@@ -260,6 +272,14 @@
    ],
    "request": null,
    "response": "GoogleAdsAdmanagerV1__YieldGroup"
+  },
+  "PATCH networks/N/pricingRules/N": {
+   "params": [
+    "name",
+    "updateMask"
+   ],
+   "request": "GoogleAdsAdmanagerV1__PricingRule",
+   "response": "GoogleAdsAdmanagerV1__PricingRule"
   },
   "POST networks/N/companies": {
    "params": [
@@ -3471,6 +3491,32 @@
     }
    }
   },
+  "GoogleAdsAdmanagerV1__Bidder": {
+   "type": "object",
+   "properties": {
+    "buyerTypes": {
+     "type": "array",
+     "readOnly": true,
+     "items": {
+      "type": "string",
+      "enum": [
+       "BUYER_TYPE_UNSPECIFIED",
+       "AUTHORIZED_BUYER",
+       "HEADER_BIDDER",
+       "OPEN_BIDDER",
+       "SDK_BIDDER"
+      ]
+     }
+    },
+    "displayName": {
+     "type": "string",
+     "readOnly": true
+    },
+    "name": {
+     "type": "string"
+    }
+   }
+  },
   "GoogleAdsAdmanagerV1__BrowserLanguageTargeting": {
    "type": "object",
    "properties": {
@@ -5716,6 +5762,24 @@
      "type": "array",
      "items": {
       "$ref": "GoogleAdsAdmanagerV1__AdUnit"
+     }
+    },
+    "nextPageToken": {
+     "type": "string"
+    },
+    "totalSize": {
+     "type": "integer",
+     "format": "int32"
+    }
+   }
+  },
+  "GoogleAdsAdmanagerV1__ListBiddersResponse": {
+   "type": "object",
+   "properties": {
+    "bidders": {
+     "type": "array",
+     "items": {
+      "$ref": "GoogleAdsAdmanagerV1__Bidder"
      }
     },
     "nextPageToken": {
@@ -9093,8 +9157,8 @@
      "items": {
       "type": "object",
       "additionalProperties": {
-       "description": "Properties of the object. Contains field @type with type URL.",
-       "type": "any"
+       "type": "any",
+       "description": "Properties of the object. Contains field @type with type URL."
       }
      }
     },

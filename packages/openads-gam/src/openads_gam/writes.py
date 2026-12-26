@@ -8,6 +8,7 @@ applying needs the confirm token from that dry run.
 
 from __future__ import annotations
 
+import math
 import re
 import zlib
 from datetime import date, datetime, time, timedelta
@@ -19,11 +20,12 @@ from openads_core.connectors.base import Connector, ConnectorError
 from openads_core.model import Entity, EntityType, Platform, WriteAction
 from pydantic import BaseModel, Field, field_validator
 
-from openads_gam import qa
+from openads_gam import pricing, qa
 
 MAX_LINES_PER_ORDER = 450  # GAM system limit
 DELIVERY_RATES = ("EVENLY", "FRONTLOADED", "AS_FAST_AS_POSSIBLE")
 LINE_TYPES = tuple(qa.TYPE_PRIORITY)
+BIG_PRICE_CHANGE = 0.25  # a step worth a warning
 DIFF_PREVIEW = 12  # changes shown in a large dry run; the token still covers all of them
 
 # Prebid.js built-in price granularities: (increment, cap) ranges, lowest first.
@@ -579,3 +581,129 @@ def bulk_update_line_items(
         dry_run,
         confirm_token,
     )
+
+
+def _pricing_rule(c: Connector, ref: str) -> Entity:
+    rules = c.entities(EntityType.PRICING_RULE)
+    hits = [r for r in rules if ref in (r.id, r.id.partition("-")[2])]
+    hits = hits or [r for r in rules if r.name.lower() == ref.strip().lower()]
+    if not hits:
+        raise ConnectorError(f"no GAM pricing rule {ref!r}")
+    if len(hits) > 1:
+        ids = ", ".join(r.id for r in hits)
+        raise ConnectorError(f"{len(hits)} pricing rules are named {ref!r}; use an id: {ids}")
+    return hits[0]
+
+
+def _which_price(rule: Entity, prices: list[dict[str, Any]], ref: str) -> dict[str, Any]:
+    """The price ``ref`` means: its id, what it applies to, or a bidder's name on its own."""
+    want = ref.strip().lower()
+    want = pricing.EVERYTHING if want in ("all", "everyone") else want
+    hits = [p for p in prices if p["id"] and p["id"] == ref.strip()]
+    hits = hits or [p for p in prices if p["applies_to"].lower() == want]
+    hits = hits or [
+        p
+        for p in prices
+        if len(p["demand"]) == 1 and want == p["demand"][0].split(": ")[-1].lower()
+    ]
+    if len(hits) == 1:
+        return hits[0]
+    known = "; ".join(f"{p['id']} = {p['applies_to']}" for p in prices)
+    said = "matches more than one price" if hits else "is not a price"
+    raise ConnectorError(f"{ref!r} {said} of {rule.name} ({rule.id}). It has: {known}")
+
+
+def update_pricing_rule(
+    guard: Any,
+    c: Connector,
+    ref: str,
+    new: dict[str, float],
+    dry_run: bool = True,
+    confirm_token: str | None = None,
+) -> dict[str, Any]:
+    rule = _pricing_rule(c, ref)
+    if rule.status == "archived":
+        raise ConnectorError(f"{rule.name} ({rule.id}) is archived; its prices cannot change")
+    if not new:
+        raise ConnectorError('give at least one price, such as {"everything": 1.50}')
+    before = pricing.prices_of(rule.attributes)
+    after = [dict(p) for p in before]
+    changes, warnings, seen = [], [], set()
+    for key, value in new.items():
+        p = _which_price(rule, after, str(key))
+        if p["id"] in seen:
+            raise ConnectorError(f"{p['applies_to']} is given twice; name each price once")
+        seen.add(p["id"])
+        cpm = float(value)
+        if not math.isfinite(cpm) or cpm < 0:
+            raise ConnectorError(f"the price for {p['applies_to']} must be zero or more")
+        if not p.get("cpm"):
+            raise ConnectorError(
+                f"Google sets the price for {p['applies_to']} (optimized), so there is none to "
+                "change. Switch the rule to a floor or target price in GAM first"
+            )
+        old = pricing.amount(p)
+        if cpm == old:
+            continue
+        p["cpm"] = {**p["cpm"], "amount": cpm}
+        moved = f"{cpm / old - 1:+.0%}" if old else "new"
+        changes.append(
+            {
+                "price_id": p["id"],
+                "applies_to": p["applies_to"],
+                "type": p["type"],
+                "before": {**p["cpm"], "amount": old},
+                "after": p["cpm"],
+                "change": moved,
+            }
+        )
+        if cpm == 0:
+            warnings.append(f"{p['applies_to']}: a price of 0 lets any bid through")
+        elif old and abs(cpm / old - 1) > BIG_PRICE_CHANGE:
+            warnings.append(
+                f"{p['applies_to']}: {moved} is a big step; try it on part of the inventory or "
+                "in smaller steps"
+            )
+    if not changes:
+        raise ConnectorError(f"{rule.name} already has these prices; nothing to change")
+    floors = pricing.fixed(after)
+    was = {p["id"]: p for p in pricing.fixed(before)}
+    for p in floors:
+        lost = pricing.beaten(p, [o for o in floors if o is not p])
+        old_lost = pricing.beaten(was[p["id"]], [o for i, o in was.items() if i != p["id"]])
+        if lost and (p["id"] in seen or lost != old_lost):
+            warnings.append(
+                f"{', '.join(lost)}: {pricing.amount(p):.2f} will have no effect, because a "
+                "higher price in this rule covers it"
+            )
+    if rule.status != "active":
+        warnings.append("this rule is not active, so its prices apply only once it is")
+    if rule.attributes.get("prices") is not None:
+        updates = [{"entity_id": rule.id, "field": "attributes.prices", "value": after}]
+    else:
+        updates = [{"entity_id": rule.id, "field": "attributes.floor", "value": after[0]["cpm"]}]
+    whole = [p for p in floors if p["demand"] == [pricing.EVERYTHING] and not p["limits"]]
+    if rule.attributes.get("prices") is not None and rule.attributes.get("floor") and whole:
+        floor = min((p["cpm"] for p in whole), key=lambda m: float(m["amount"]))
+        if floor != rule.attributes["floor"] and c.is_demo:  # live reads it back from Google
+            updates.append({"entity_id": rule.id, "field": "attributes.floor", "value": floor})
+    words = ", ".join(
+        f"{x['applies_to']} {x['before']['amount']:.2f} → {x['after']['amount']:.2f} "
+        f"{x['after']['currency']}"
+        for x in changes
+    )
+    out = _guarded(
+        guard,
+        c,
+        "update",
+        rule.id,
+        {
+            "updates": updates,
+            "expected": before,
+            "label": f"{rule.name}: {words}",
+            "warnings": warnings,
+        },
+        dry_run,
+        confirm_token,
+    )
+    return {**out, "price_changes": changes}
