@@ -2,7 +2,7 @@
 
 export const SCHEMA = 1;
 export const TOOL = "ad-debugger-extension";
-export const VERSION = "0.1.1";
+export const VERSION = "0.2.0";
 
 export type KeyValues = Record<string, string[]>;
 
@@ -46,7 +46,7 @@ export interface SlotElement {
   /** Bytes loaded inside a friendly (same-origin) ad iframe; null when the iframe cannot be read. */
   bytes: number | null;
   resources: number | null;
-  /** Stays on screen while the page scrolls. Absent, like the next two, in snapshots older than 0.1.2. */
+  /** Stays on screen while the page scrolls. Absent, like the next two, in snapshots older than 0.2.0. */
   sticky?: boolean;
   /** Holds a video player the page can see; one inside a cross-origin iframe is not visible to it. */
   video?: boolean;
@@ -203,7 +203,7 @@ export interface PageSnapshot {
   totalResources: number;
   /** Interventions the browser reported to the top frame (e.g. heavy ad removals in same-origin frames). */
   interventions: { id: string; message: string }[];
-  /** Null when the page does not mark its main content clearly. Absent in snapshots older than 0.1.2. */
+  /** Null when the page does not mark its main content clearly. Absent in snapshots older than 0.2.0. */
   content?: ContentArea | null;
   /** Players outside GPT slots that stay on screen: they may show an ad or the site's own video. */
   stickyVideos?: number;

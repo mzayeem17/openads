@@ -1,6 +1,6 @@
 """Validate, cross-check, monitor, clean up and build ads.txt / app-ads.txt files."""
 
-__version__ = "0.1.5"
+__version__ = "0.2.0"
 
 from adstxt_manager.adagents import check_adagents
 from adstxt_manager.build import Partner, build_ads_txt, read_partners

@@ -1,6 +1,6 @@
 {
   "name": "ad-debugger-extension",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "On-site ad debugger: a Chrome extension that lists every GPT slot, explains the Prebid auction, checks TCF / GPP consent and measures page impact, with a one-click debug report.",
   "license": "MIT",
   "author": "Mohttashim Zayeem Chekan",

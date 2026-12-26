@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (2026-12-27)
 
 - New Better Ads check: ad density on desktop and mobile, and video ads that stay on screen, against the January 2026 standards. Pages whose main content or video player is unclear say "check by hand".
 
