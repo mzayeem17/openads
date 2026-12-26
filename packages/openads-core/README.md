@@ -10,7 +10,7 @@
 
 Part of **OpenAds by Zayeem**, open-source tools for ad ops, yield and ad troubleshooting: [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam) · [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) · [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside) · [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) · [adstxt-manager](https://github.com/mzayeem17/openads/tree/main/packages/adstxt-manager) · [schain-validator](https://github.com/mzayeem17/openads/tree/main/packages/schain-validator) · [ad-debugger-extension](https://github.com/mzayeem17/openads/tree/main/packages/ad-debugger-extension) · [inapp-ad-debugger](https://github.com/mzayeem17/openads/tree/main/packages/inapp-ad-debugger) · [creative-safety-scanner](https://github.com/mzayeem17/openads/tree/main/packages/creative-safety-scanner)
 
-> v0.1.4 · A library with no server of its own. To use OpenAds from Claude, install [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) or [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside).
+> v0.2.0 · A library with no server of its own. To use OpenAds from Claude, install [OpenAds GAM](https://github.com/mzayeem17/openads/tree/main/packages/openads-gam), [OpenAds SpringServe](https://github.com/mzayeem17/openads/tree/main/packages/openads-springserve) or [OpenAds Buy Side](https://github.com/mzayeem17/openads/tree/main/packages/openads-buyside).
 
 ## Why this exists
 

@@ -857,7 +857,7 @@ function checkPage(s: Snapshot, add: Add): number {
 /** Ad density and sticky video, the parts of the Better Ads Standards a snapshot can show. */
 function checkBetterAds(s: Snapshot, add: Add): number | null {
   const { content, stickyVideos } = s.page;
-  if (content === undefined) return null; // a snapshot from before 0.1.2
+  if (content === undefined) return null; // a snapshot from before 0.2.0
   const ads = (s.gpt?.slots ?? []).filter(
     (x) => x.element.visible && x.element.height > 1 && x.response && x.response.isEmpty !== true,
   );

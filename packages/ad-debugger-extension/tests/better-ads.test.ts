@@ -208,7 +208,7 @@ describe("Better Ads, first set", () => {
 });
 describe("Better Ads, held back", () => {
   it.each(HELD_BACK)("%s", (...c) => check(c));
-  it("says nothing about a snapshot from before 0.1.2", () => {
+  it("says nothing about a snapshot from before 0.2.0", () => {
     const s = page(ad(3));
     delete s.page.content;
     expect(analyze(s).findings.some((f) => f.code.startsWith("better-ads"))).toBe(false);
