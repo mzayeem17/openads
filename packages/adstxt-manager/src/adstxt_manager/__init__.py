@@ -2,6 +2,7 @@
 
 __version__ = "0.1.5"
 
+from adstxt_manager.adagents import check_adagents
 from adstxt_manager.build import Partner, build_ads_txt, read_partners
 from adstxt_manager.bulk import check_many
 from adstxt_manager.check import Context, check
@@ -16,6 +17,7 @@ __all__ = [
     "__version__",
     "build_ads_txt",
     "check",
+    "check_adagents",
     "check_many",
     "diff",
     "monitor",

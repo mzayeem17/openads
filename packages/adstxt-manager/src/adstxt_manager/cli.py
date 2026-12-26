@@ -11,6 +11,7 @@ from typing import Annotated
 import typer
 
 from adstxt_manager import __version__
+from adstxt_manager.adagents import check_adagents
 from adstxt_manager.check import Context, check, default_cache_dir
 from adstxt_manager.models import AdsTxt
 
@@ -337,6 +338,24 @@ def build(
     typer.echo(built.verdict, err=True)
     for f in built.findings:
         typer.echo(f"  {f.severity.upper()} {f.code}: {f.message}", err=True)
+
+
+@app.command()
+def adagents(
+    target: Annotated[str, typer.Argument(help="Domain, https:// address, .json file or demo:<domain>")],
+    as_json: Json = False,
+) -> None:
+    """Check adagents.json, the list of AI agents that may sell a publisher's ads. Exit code 1 if it has errors."""
+    r = check_adagents(target)
+    if as_json:
+        typer.echo(json.dumps(r, indent=2, ensure_ascii=False))
+    else:
+        lines = [r["verdict"], ""]
+        lines += [f"  {a['status']:<12} {a['url']}: {a['scope']}" for a in r["agents"]]
+        lines += [f"  {f['severity'].upper()} {f['code']} {f.get('where', '')}: {f['message']}" for f in r["findings"]]
+        typer.echo("\n".join([*lines, "", *r["assumptions"]]))
+    if any(f["severity"] == "error" for f in r["findings"]):
+        raise typer.Exit(1)
 
 
 @app.command("app-path")

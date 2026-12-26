@@ -292,6 +292,12 @@ export function createView(doc: Document) {
     const out: HTMLElement[] = [
       dl([
         ["Layout shift (CLS)", `${r.summary.cls} · ${r.summary.adCls} from ad slots`],
+        [
+          "Ad density",
+          r.summary.adDensity === null
+            ? "not measured"
+            : `${Math.round(r.summary.adDensity * 100)} % of the main content's height`,
+        ],
         ["First ad request", ms(r.summary.firstAdRequestMs)],
         ["First ad rendered", ms(r.summary.firstAdRenderMs)],
         [

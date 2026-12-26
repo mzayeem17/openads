@@ -84,12 +84,13 @@ Two buttons at the top:
 
 ### The checks
 
-47 checks, each with a stable code. Some examples:
+51 checks, each with a stable code. Some examples:
 
 - **GPT:** slot div missing, slot defined but never requested, empty slot, filled but hidden, slow render, two slots on one div, single request off, late first ad request
 - **Prebid:** ad request sent before the auction ended, bids never set as targeting, bidder timeouts and errors, bid rejected (for example under the floor), no bids, render failed, ad unit that matches no GPT slot
 - **Consent:** no CMP while `gdpr=1`, no Purpose 1, Google not consented, purposes missing for personalised ads, old TCF policy version, Prebid without a consent module, bidders blocked by Prebid's TCF control, GPP opt-out, Limited Ads or non-personalised request
 - **Page impact:** high CLS, layout shift caused by a slot with no reserved height, heavy ad by network or CPU, ad long tasks, browser interventions
+- **Better Ads Standards (January 2026):** ads over 50 % of the main content's height on desktop or 30 % on mobile, over 30 % on desktop with a video ad that stays on screen, and a sticky video ad beside a large ad on mobile
 
 Findings marked "judgement call" are thresholds or heuristics, not something the page or a spec states outright.
 
@@ -171,6 +172,7 @@ npm run package        # zips dist/extension
 - **GPT and Prebid.js only.** Other header bidding wrappers and ad servers are not read. Video players (IMA) are out of scope; use [vast-inspector](https://github.com/mzayeem17/openads/tree/main/packages/vast-inspector) for video tags.
 - **Top frame only.** Ads set up inside an iframe on the page are not read.
 - **Cross-origin creatives (SafeFrame) cannot be weighed.** Heavy-ad checks rely on friendly iframes, long tasks and the removals the browser or Prebid reports.
+- **The Better Ads check is an estimate, not a certification.** It counts GPT slots loaded so far, inside the page's `article` or `main` element. It cannot see a video inside a cross-origin iframe, or tell an ad from the site's own video player; it then says "check by hand". Scroll through the page before you read it, so lazy slots are counted.
 - **Line item and creative IDs** are what GPT exposes. For AdX and Open Bidding backfill they are empty.
 - **Consent** is read from the CMP's API, not by decoding the TC string. The mapping to personalised, non-personalised or limited demand follows Google's published rules for vendor 755; it does not check publisher restrictions or each bidder's own vendor consent (only what Prebid reports as blocked).
 - **Layout shift attribution is a heuristic.** A shift is blamed on a slot when the slot's own element moved, or content after it moved right after it rendered, or moved by about the slot's height with no space reserved.

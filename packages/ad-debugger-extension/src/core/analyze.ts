@@ -25,6 +25,11 @@ export const LIMITS = {
   lateFirstRequestMs: 4_000,
   timeoutLowMs: 500,
   timeoutHighMs: 3_000,
+  /** Better Ads Standards, January 2026. */
+  densityDesktop: 0.5,
+  densityStickyVideo: 0.3,
+  densityMobile: 0.3,
+  mobileWidth: 768,
 } as const;
 
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 } as const;
@@ -46,6 +51,7 @@ export function analyze(s: Snapshot): Report {
   checkGpt(s, slots, add);
   checkPrebid(s, units, add);
   const adCls = checkPage(s, add);
+  const adDensity = checkBetterAds(s, add);
 
   if (!s.recordedFromLoad) {
     notes.push(
@@ -77,6 +83,7 @@ export function analyze(s: Snapshot): Report {
     timeouts,
     cls: round(s.page.cls, 3),
     adCls: round(adCls, 3),
+    adDensity: adDensity === null ? null : round(adDensity, 2),
     firstAdRequestMs: requests.length ? Math.round(Math.min(...requests.map((r) => r.start))) : null,
     firstAdRenderMs: renders.length ? Math.round(Math.min(...renders)) : null,
     consent: consentLabel(s),
@@ -845,6 +852,92 @@ function checkPage(s: Snapshot, add: Add): number {
     });
   }
   return adCls;
+}
+
+/** Ad density and sticky video, the parts of the Better Ads Standards a snapshot can show. */
+function checkBetterAds(s: Snapshot, add: Add): number | null {
+  const { content, stickyVideos } = s.page;
+  if (content === undefined) return null; // a snapshot from before 0.1.2
+  const ads = (s.gpt?.slots ?? []).filter(
+    (x) => x.element.visible && x.element.height > 1 && x.response && x.response.isEmpty !== true,
+  );
+  const mobile = s.viewport.width > 0 && s.viewport.width < LIMITS.mobileWidth;
+  const video = ads.find((x) => x.element.sticky && x.element.video);
+  const maybeVideo = !video && !!stickyVideos;
+  const base = { area: "page", assumption: true } as const;
+  const byHand = (message: string) =>
+    add({ ...base, severity: "info", code: "better-ads-check-by-hand", message });
+
+  if (mobile && video) {
+    const large = ads.find((x) => !x.element.sticky && x.element.width >= 300 && adHeight(x) >= 600);
+    if (large) {
+      add({
+        ...base,
+        severity: "warning",
+        code: "better-ads-sticky-video-large-ad",
+        slot: video.elementId,
+        message: `A video ad in ${video.elementId} stays on screen while ${large.elementId} shows a large ad (300x600 or more). The Better Ads Standards list this pair for mobile.`,
+        fix: "Drop one of the two on mobile.",
+      });
+    } else {
+      byHand(
+        `A video ad in ${video.elementId} stays on screen. The Better Ads Standards do not allow it on mobile if it starts in the page and pops out when scrolled away.`,
+      );
+    }
+  } else if (mobile && maybeVideo) {
+    byHand(
+      "A video player stays on screen on mobile. If it shows an ad that pops out of the page, the Better Ads Standards do not allow it.",
+    );
+  }
+
+  if (!content) {
+    if (ads.length)
+      byHand(
+        "Ad density could not be measured: the page does not mark its main content with one article or main element.",
+      );
+    return null;
+  }
+  const end = content.top + content.height;
+  const height = ads
+    .filter((x) => {
+      const middle = x.element.top + adHeight(x) / 2;
+      return x.element.sticky || (!x.element.outsideContent && middle >= content.top && middle <= end);
+    })
+    .reduce((n, x) => n + adHeight(x), 0);
+  const density = height / content.height;
+  const share = `${round(density * 100, 1)} %`;
+  const measured = `Ads take up ${share} of the height of the main content (GPT slots loaded so far; other ads would add to it).`;
+  const fix = "Remove or shrink slots, or load them only on longer pages.";
+  const limit = mobile ? LIMITS.densityMobile : LIMITS.densityDesktop;
+  if (density > limit) {
+    add({
+      ...base,
+      severity: "warning",
+      code: "better-ads-density",
+      message: `${measured} The Better Ads Standards allow ${limit * 100} % on ${mobile ? "mobile" : "desktop"}. Chrome can block ads on sites that fail them.`,
+      fix,
+    });
+  } else if (!mobile && density > LIMITS.densityStickyVideo && video) {
+    add({
+      ...base,
+      severity: "warning",
+      code: "better-ads-density-sticky-video",
+      slot: video.elementId,
+      message: `${measured} With a video ad that stays on screen, the Better Ads Standards allow ${LIMITS.densityStickyVideo * 100} % on desktop.`,
+      fix,
+    });
+  } else if (!mobile && density > LIMITS.densityStickyVideo && maybeVideo) {
+    byHand(
+      `${measured} That is over the ${LIMITS.densityStickyVideo * 100} % allowed on desktop if the video player that stays on screen shows ads.`,
+    );
+  }
+  return density;
+}
+
+/** The creative's own height; the element's when the ad reported none (fluid, 1x1). */
+function adHeight(slot: GptSlot): number {
+  const reported = Number(slot.response?.size?.split("x")[1]);
+  return reported > 1 ? reported : slot.element.height;
 }
 
 function round(n: number, places: number): number {

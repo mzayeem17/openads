@@ -32,6 +32,18 @@ Checked on 2026-12-07. These are the APIs and spec versions this tool is built a
 - Chrome heavy ad intervention: https://developer.chrome.com/blog/heavy-ad-interventions. An ad is unloaded when it uses 4 MB of network data, 15 s of CPU in any 30 s window, or 60 s of CPU in total, before the user interacts with it. Removals reach the page through the Reporting API (`intervention` reports) and Prebid's `browserIntervention` event.
 - Long Tasks API (`longtask` entries with container attribution) for main-thread time spent in ad iframes.
 
+## Better Ads Standards
+
+Read on 2026-12-26. Added in January 2026; the certification programme assesses them from 14 May 2026 at the earliest.
+
+- Desktop density over 50 %: https://www.betterads.org/desktop-ad-density-over-50-percent. Ad heights in the main content divided by its height. Side rails count; headers, footers, navigation and ads below the content do not. Each sticky ad counts once.
+- Desktop density over 30 % with a sticky video ad: https://www.betterads.org/desktop-ad-density-above-30-percent-sticky-video
+- Mobile density over 30 % (2018): https://www.betterads.org/mobile-ad-density-higher-than-30/
+- Mobile video ad that pops out and sticks: https://www.betterads.org/mobile-sticky-pop-out-video-ads. A snapshot cannot see the pop-out, so this is always "check by hand".
+- Mobile sticky video ad with an inline ad of 300x600 or more: https://www.betterads.org/mobile-sticky-video-large-inline-ad
+
+Our choices: mobile means a viewport under 768 px, and the main content is the only `article` (at least half as tall as `main`), else the only `main`.
+
 ## Chrome extension platform
 
 - Manifest V3. Side panel: https://developer.chrome.com/docs/extensions/reference/api/sidePanel (Chrome 114+; `sidePanel.open` needs 116+). The manifest sets `minimum_chrome_version` to 120.
