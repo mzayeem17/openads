@@ -13,6 +13,8 @@ from openads_core.runtime import Runtime
 from openads_core.tools.adops import entity_detail
 from openads_core.tools.base import RANGE_WORDS, ToolSpec, previous_period, resolve_range
 
+from openads_gam import campaign_report as cr
+from openads_gam import creative_check as cc
 from openads_gam import forecast as fc
 from openads_gam import invalid_traffic as ivt
 from openads_gam import qa, writes
@@ -282,6 +284,55 @@ def build(rt: Runtime) -> list[ToolSpec]:
         """
         day = resolve_range(rt, as_of, None)[1]
         return qa.qa_line_items(rt.one("gam"), day, search, include_programmatic)
+
+    def gam_check_creatives(
+        sheet: str, folder: str | None = None, max_kb: float | None = None
+    ) -> dict[str, Any]:
+        """Check creatives before upload: a trafficking sheet and its files. Finds missing or
+        unreadable files, wrong sizes (against the sheet and the line item), files that are too
+        heavy, HTML5 zips GAM would refuse (no click tag, over 1 MB, missing files), links and
+        trackers that are not HTTPS, trackers without a cache-buster, and missing or repeated
+        names. Use gam_qa_line_items after upload.
+
+        sheet: CSV text or a path. Columns: creative name, file, size, line item (name or ID),
+            click URL, tracker(s), tag. demo:creatives loads a synthetic sheet with its files.
+        folder: the folder that holds the files (.png, .jpg, .gif, .zip, .html). Without it only
+            the sheet is checked.
+        max_kb: the publisher's own file-weight limit in kB, if stricter than the IAB guideline.
+        """
+        c = rt.one("gam")
+        load, listed = cc.folder_loader(folder) if folder else (None, [])
+        if sheet.strip().lower() == "demo:creatives":
+            if not c.is_demo:
+                raise ConnectorError("demo:creatives needs demo mode; pass your own sheet")
+            sheet, load, listed = cc.demo_creatives()
+        return cc.check_creatives(c, cc.read_sheet(sheet), load, listed, max_kb)
+
+    def gam_campaign_report(
+        order: str,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        third_party: str | None = None,
+    ) -> dict[str, Any]:
+        """Client-ready report on one order: booked vs delivered, daily delivery, clicks, CTR and
+        viewability by line item, creative and size, plus third-party counts if you give them.
+        Returns the data, a finished HTML page and a CSV: save them as files for the user. Rates,
+        revenue and IDs are left out.
+
+        order: order ID or name; part of a name works when it fits one order.
+        start_date / end_date: YYYY-MM-DD. By default the whole flight up to yesterday.
+        third_party: an ad-verification or DSP report (CSV text or path) to compare per line item.
+        """
+        c = rt.one("gam")
+        yesterday = rt.yesterday()
+        return cr.campaign_report(
+            c,
+            order,
+            yesterday,
+            date.fromisoformat(start_date) if start_date else None,
+            date.fromisoformat(end_date) if end_date else None,
+            third_party,
+        )
 
     def gam_qa_against_io(io: str) -> dict[str, Any]:
         """Compare an insertion order with what is trafficked in GAM: flight dates, time zone,
@@ -642,6 +693,8 @@ def build(rt: Runtime) -> list[ToolSpec]:
         ToolSpec("gam_pricing_rules_review", gam_pricing_rules_review, ("yield", "troubleshoot")),
         ToolSpec("gam_invalid_traffic", gam_invalid_traffic, ("yield", "troubleshoot", "adops")),
         ToolSpec("gam_qa_line_items", gam_qa_line_items, ("adops", "troubleshoot")),
+        ToolSpec("gam_check_creatives", gam_check_creatives, ("adops", "troubleshoot")),
+        ToolSpec("gam_campaign_report", gam_campaign_report, ("adops",)),
         ToolSpec("gam_qa_against_io", gam_qa_against_io, ("adops",)),
         ToolSpec("gam_create_order", gam_create_order, ("adops",), write=True),
         ToolSpec("gam_create_line_items", gam_create_line_items, ("adops",), write=True),

@@ -39,7 +39,7 @@ DEVICES = {
 COUNTS = {"IMPRESSIONS": "imps", "CLICKS": "clicks", "ACTIVE_VIEW_MEASURABLE_IMPRESSIONS": "measurable",
           "ACTIVE_VIEW_VIEWABLE_IMPRESSIONS": "viewable", "YIELD_GROUP_CALLOUTS": "callouts",
           "YIELD_GROUP_BIDS": "bids"}  # fmt: skip
-DEMAND = {"LINE_ITEM_NAME", "LINE_ITEM_ID", "ORDER_NAME", "ORDER_ID", "ADVERTISER_NAME", "ADVERTISER_ID",
+DEMAND = {"CREATIVE_ID", "CREATIVE_NAME", "LINE_ITEM_NAME", "LINE_ITEM_ID", "ORDER_NAME", "ORDER_ID", "ADVERTISER_NAME", "ADVERTISER_ID",
           "DEMAND_CHANNEL_NAME", "YIELD_GROUP_BUYER_NAME"}  # fmt: skip
 
 
@@ -240,13 +240,19 @@ class Net:
 
     def serve(self, line: str, unit: str, per_day: float, days: tuple[int, int] = (-9, 0), cpm: float | None = None,
               country: str = "US", device: str = "Desktop", channel: str = "Ad server", buyer: str = "",
-              viewable: float = 0.7, **more: float) -> None:  # fmt: skip
+              viewable: float = 0.7, creative: str = "", **more: Any) -> None:  # fmt: skip
         raw = self.raw(line)
         order = next(o for o in self.items["orders"] if o["name"] == raw["order"])
+        made = (
+            self.raw(creative or self.attached[last(raw["name"])][0])
+            if creative or self.attached[last(raw["name"])]
+            else {"name": "x/0", "displayName": "-"}
+        )
         rate = float(raw["rate"]["units"]) + raw["rate"]["nanos"] / 1e9 if cpm is None else cpm
         for i in range(days[0], days[1] + 1):
             self.facts.append(self._where(unit, i, country, device) | {
                 "LINE_ITEM_NAME": raw["displayName"], "LINE_ITEM_ID": last(raw["name"]),
+                "CREATIVE_ID": last(made["name"]), "CREATIVE_NAME": made["displayName"],
                 "ORDER_NAME": order["displayName"], "ORDER_ID": last(order["name"]),
                 "ADVERTISER_ID": last(order["advertiser"]), "DEMAND_CHANNEL_NAME": channel,
                 "ADVERTISER_NAME": next(c["displayName"] for c in self.items["companies"]
@@ -389,6 +395,8 @@ class Net:
         flt = {}
         for f in q["filters"]:
             f = f["fieldFilter"]
+            if f["field"]["dimension"].endswith("_ID"):  # GAM refuses an id sent as text
+                assert all("intValue" in v for v in f["values"]), "Value is invalid."
             flt[f["field"]["dimension"]] = {
                 str(v.get("intValue", v.get("stringValue"))) for v in f["values"]
             }

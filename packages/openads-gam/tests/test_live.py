@@ -779,3 +779,11 @@ def test_live_gam_smoke() -> None:  # pragma: no cover - needs real credentials
         )
     )
     assert all("date" in r.dimensions for r in rep.rows)  # test networks may have no rows
+
+
+def test_ids_are_sent_as_numbers(gam: GamLiveConnector) -> None:
+    """GAM refuses an ID filter sent as text, which gam_report did for LINE_ITEM_ID."""
+    for dim in ("LINE_ITEM_ID", "LINE_ITEM_NAME"):
+        f = gam._filter(dim, ["123", "li-45"])["fieldFilter"]
+        assert f["field"] == {"dimension": "LINE_ITEM_ID"}
+        assert f["values"] == [{"intValue": "123"}, {"intValue": "45"}]

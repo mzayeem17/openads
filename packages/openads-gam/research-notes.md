@@ -61,3 +61,14 @@ What the GAM connector is built against, checked on 2026-12-06 (REST reference p
 
 Not proven: a bidder's floor against its real bids. The API gives what a bidder paid, not what it bid, so "tight" means the
 floor is within 10% of its average paid eCPM.
+
+## Creative check and campaign report (2026-12-26)
+
+| Topic | What we built against | Source |
+| --- | --- | --- |
+| HTML5 rules | HTML at the top of the zip, every asset inside it, `ad.size` meta tag, a readable `clickTag`, no fixed click URLs, HTTPS only | https://support.google.com/admanager/answer/7046799 |
+| HTML5 limit | 1 MB for the zip and for the extracted files; at least one standard click tag is required | https://support.google.com/admanager/answer/7046902 |
+| File weight | IAB initial load by pixel area at twice the resolution: 50, 150, 200, 250 or 300 kB; later loading may be twice as much again | https://www.iab.com/wp-content/uploads/2019/04/IABNewAdPortfolio_LW_FlexSizeSpec.pdf |
+| Delivery by creative | Report dimensions `CREATIVE_ID` and `CREATIVE_NAME`, filtered by `LINE_ITEM_ID`. GAM refuses an ID filter sent as text, so IDs go as `intValue` | Test network, 2026-12-26 |
+
+Not proven: creative rows with real delivery (the test network serves nothing), and whether a publisher accepts a file.

@@ -385,6 +385,8 @@ FINDER = [
     ("Our numbers do not match the partner's", "openads-gam", "reconcile_delivery"),
     ("The month has to be closed: who owes what, and what is missing", "openads-gam", "month_close"),
     ("Google took money back for invalid traffic, or might", "openads-gam", "gam_invalid_traffic"),
+    ("New creatives arrived and I want to check them before upload", "openads-gam", "gam_check_creatives"),
+    ("The client wants a wrap-up report", "openads-gam", "gam_campaign_report"),
     ("A bidder has its own floor and I doubt it works", "openads-gam", "gam_pricing_rules_review"),
     ("Someone wants to raise a floor", "openads-gam", "floor_simulate"),
     ("CTV pods are not filling, or a demand partner is timing out", "openads-springserve", "ss_demand_scorecard"),
