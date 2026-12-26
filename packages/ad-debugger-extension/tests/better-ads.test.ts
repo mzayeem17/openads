@@ -59,6 +59,7 @@ function page(ads: Ad[], p: Page = {}): Snapshot {
 }
 const ad = (n: number, a: Ad = {}): Ad[] => Array.from({ length: n }, () => a);
 const player: Ad = { size: "400x225", sticky: true, video: true };
+const LB: Ad = { size: "728x90" };
 const mobile: Page = { mobile: true };
 
 /** name, ads, page, expected finding, expected density */
@@ -90,9 +91,48 @@ const FIRST: Case[] = [
   ["mobile unknown player", ad(1), { mobile: true, players: 1 }, HAND, 0.25],
   ["content not marked", ad(1), { content: null }, HAND, null],
   ["content not marked and no ads", [], { content: null }, "", null],
+  ["two leaderboards", ad(2, LB), {}, "", 0.18],
+  ["billboard and rectangle", [{ size: "970x250" }, ...ad(1)], {}, "", 0.5],
+  ["four leaderboards", ad(4, LB), {}, "", 0.36],
+  ["six leaderboards", ad(6, LB), {}, D, 0.54],
+  ["skyscraper", [{ size: "160x600" }], {}, D, 0.6],
+  ["small skyscraper", [{ size: "120x240" }], {}, "", 0.24],
+  ["ten small banners", ad(10, { size: "320x50" }), {}, "", 0.5],
+  ["eleven small banners", ad(11, { size: "320x50" }), {}, D, 0.55],
+  ["sticky banner only", [{ ...LB, sticky: true }], {}, "", 0.09],
+  ["two sticky banners", ad(2, { ...LB, sticky: true }), {}, "", 0.18],
+  ["sticky rail and two ads", [...ad(2), { sticky: true }], {}, D, 0.75],
+  ["one ad and an empty sticky video", [...ad(1), { ...player, empty: true }], {}, "", 0.25],
+  ["every slot empty", ad(3, { empty: true }), {}, "", 0],
+  ["every slot hidden", ad(3, { hidden: true }), {}, "", 0],
+  ["no slot answered yet", ad(3, { pending: true }), {}, "", 0],
+  ["every ad below the content", ad(3, { top: 2000 }), {}, "", 0],
+  ["sticky video and a small banner", [{ ...player, size: "400x300" }, { size: "320x50" }], {}, V, 0.35],
+  ["sticky video and an ad over half", [{ ...player, size: "400x300" }, ...ad(1)], {}, D, 0.55],
+  ["small sticky video", [{ ...player, size: "356x200" }], {}, "", 0.2],
+  ["two sticky videos", ad(2, { ...player, size: "356x200" }), {}, V, 0.4],
+  ["unknown player, three leaderboards", ad(3, LB), { players: 1 }, "", 0.27],
+  ["unknown player, four leaderboards", ad(4, LB), { players: 1 }, HAND, 0.36],
+  ["two unknown players, half the page", ad(2), { players: 2 }, HAND, 0.5],
+  ["unknown player and no ads", [], { players: 1 }, "", 0],
+  ["mobile, no ads", [], mobile, "", 0],
+  ["mobile, three banners", ad(3, { size: "320x100" }), mobile, "", 0.3],
+  ["mobile, four banners", ad(4, { size: "320x100" }), mobile, D, 0.4],
+  ["mobile, sticky banner within 30 %", [...ad(1), { size: "320x50", sticky: true }], mobile, "", 0.3],
+  ["mobile, sticky banner over 30 %", [...ad(1), { size: "320x100", sticky: true }], mobile, D, 0.35],
+  ["mobile, empty slots", [...ad(1), ...ad(2, { empty: true })], mobile, "", 0.25],
+  ["mobile, hidden slots", [...ad(1), ...ad(2, { hidden: true })], mobile, "", 0.25],
+  ["mobile, header ad", [...ad(1), { size: "320x100", header: true }], mobile, "", 0.25],
+  ["mobile, player and no ads", [], { mobile: true, players: 1 }, HAND, 0],
+  ["mobile, half-page ad", [{ size: "300x600" }], mobile, D, 0.6],
+  ["content not marked, every slot empty", ad(2, { empty: true }), { content: null }, "", null],
 ]; // prettier-ignore
 
 const LONG: ContentArea = { top: 100, height: 10_000, source: "main" };
+const MAIN: ContentArea = { top: 0, height: 4000, source: "main" };
+const SHORT: ContentArea = { top: 100, height: 500, source: "article" };
+const big: Ad = { ...player, size: "640x360" };
+const small: Ad = { ...player, size: "320x180" };
 const HELD_BACK: Case[] = [
   ["long page", ad(8), { content: LONG }, "", 0.2],
   ["long page full of ads", ad(21), { content: LONG }, D, 0.53],
@@ -124,6 +164,36 @@ const HELD_BACK: Case[] = [
   ["mobile, both problems", [player, { size: "300x600" }], mobile, `${D} ${L}`, 0.83],
   ["mobile, no marked content but a pair", [player, { size: "300x600" }], { mobile: true, content: null }, `${HAND} ${L}`, null],
   ["desktop, sticky video and large ad on a long page", [player, { size: "300x600" }], { content: LONG }, "", 0.08],
+  ["quarter of a main element", ad(4), { content: MAIN }, "", 0.25],
+  ["half of a main element", ad(8), { content: MAIN }, "", 0.5],
+  ["over half of a main element", ad(9), { content: MAIN }, D, 0.56],
+  ["short article, half", ad(1), { content: SHORT }, "", 0.5],
+  ["short article, over half", [...ad(1), { size: "320x50" }], { content: SHORT }, D, 0.6],
+  ["short article, leaderboard", ad(1, LB), { content: SHORT }, "", 0.18],
+  ["ad crossing the top, mostly inside", ad(1, { top: 0 }), {}, "", 0.25],
+  ["ad crossing the top, mostly outside", ad(1, { top: -100 }), {}, "", 0],
+  ["ad right after the content", ad(3, { top: 1100 }), {}, "", 0],
+  ["tall ad mostly after the content", [{ size: "300x600", top: 900 }], {}, "", 0],
+  ["tall ad mostly inside", [{ size: "300x600", top: 700 }], {}, D, 0.6],
+  ["sticky billboard and one ad", [{ size: "970x250", sticky: true }, ...ad(1)], {}, "", 0.5],
+  ["hidden sticky ad", [...ad(2), { sticky: true, hidden: true }], {}, "", 0.5],
+  ["two videos in the page", ad(2, { size: "640x360", video: true }), {}, D, 0.72],
+  ["one video in the page", ad(1, { size: "640x360", video: true }), {}, "", 0.36],
+  ["large sticky video", [big], {}, V, 0.36],
+  ["large sticky video, long main", [big], { content: MAIN }, "", 0.09],
+  ["sticky video and three ads, long main", [big, ...ad(3)], { content: MAIN }, "", 0.28],
+  ["sticky video and four ads, long main", [big, ...ad(4)], { content: MAIN }, V, 0.34],
+  ["sticky video and seven ads, long main", [big, ...ad(7)], { content: MAIN }, D, 0.53],
+  ["unknown player and five ads, long main", ad(5), { content: MAIN, players: 1 }, HAND, 0.31],
+  ["unknown player and four ads, long main", ad(4), { content: MAIN, players: 1 }, "", 0.25],
+  ["mobile, four ads, long main", ad(4), { mobile: true, content: MAIN }, "", 0.25],
+  ["mobile, five ads, long main", ad(5), { mobile: true, content: MAIN }, D, 0.31],
+  ["mobile, sticky video and three ads", [small, ...ad(3)], { mobile: true, content: MAIN }, HAND, 0.23],
+  ["mobile, sticky video and five ads", [small, ...ad(5)], { mobile: true, content: MAIN }, `${HAND} ${D}`, 0.36],
+  ["mobile, sticky video, large ad hidden", [small, { size: "300x600", hidden: true }], { mobile: true, content: LONG }, HAND, 0.02],
+  ["mobile, sticky video, large ad empty", [small, { size: "300x600", empty: true }], { mobile: true, content: LONG }, HAND, 0.02],
+  ["mobile, hidden sticky video and large ad", [{ ...small, hidden: true }, { size: "300x600" }], { mobile: true, content: LONG }, "", 0.06],
+  ["mobile, content not marked", ad(1), { mobile: true, content: null }, HAND, null],
 ]; // prettier-ignore
 
 function check([, ads, p, want, density]: Case): void {
